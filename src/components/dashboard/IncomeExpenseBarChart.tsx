@@ -72,7 +72,7 @@ export function IncomeExpenseBarChart({ data, currency }: IncomeExpenseBarChartP
           <BarChart data={chartData}>
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis dataKey="month" />
-            <YAxis tickFormatter={(value) => formatCurrency(value, currency)} />
+            <YAxis width={96} tickFormatter={(value) => formatCurrency(value, currency)} />
             <Tooltip content={<CustomTooltip />} />
             <Legend />
             <Bar dataKey="Wpływy" fill="#10b981" />

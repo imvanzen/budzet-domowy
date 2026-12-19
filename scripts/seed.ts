@@ -50,6 +50,7 @@ async function main() {
     ...monthTransactions(0),
     // Transakcje zaplanowane (data przyszła względem dnia uruchomienia)
     ["EXPENSE", 450, day(0, 28), "Zakupy świąteczne", ["Jedzenie"]],
+    ["EXPENSE", 400, day(0, 22), "Przegląd samochodu", ["Transport"]],
     ["EXPENSE", 1180, day(1, 3), "Ubezpieczenie OC samochodu", ["Transport"]],
   ];
 

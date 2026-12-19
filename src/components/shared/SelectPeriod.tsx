@@ -2,7 +2,6 @@
 
 import { Select, SelectItem } from "@heroui/select";
 import { Input } from "@heroui/input";
-import { HiCalendarDays } from "react-icons/hi2";
 import type { PeriodPreset } from "@/lib/dateRange";
 
 export type { PeriodPreset };
@@ -34,27 +33,39 @@ export function SelectPeriod({
   onDateToChange,
 }: SelectPeriodProps) {
   return (
-    <div className="space-y-4">
+    <div className="flex flex-wrap items-center gap-2">
+      {preset === "custom" && (
+        <>
+          <Input
+            type="date"
+            size="sm"
+            aria-label="Od"
+            className="w-40"
+            value={dateFrom}
+            onValueChange={onDateFromChange}
+          />
+          <Input
+            type="date"
+            size="sm"
+            aria-label="Do"
+            className="w-40"
+            value={dateTo}
+            onValueChange={onDateToChange}
+          />
+        </>
+      )}
       <Select
-        label="Wybór daty"
+        aria-label="Okres"
+        size="sm"
+        className="w-52"
         selectedKeys={[preset]}
-        startContent={<HiCalendarDays className="text-default-400" aria-hidden />}
-        onSelectionChange={(keys) => {
-          const selected = Array.from(keys)[0] as PeriodPreset;
-          onPresetChange(selected);
-        }}
+        disallowEmptySelection
+        onSelectionChange={(keys) => onPresetChange(Array.from(keys)[0] as PeriodPreset)}
       >
         {PRESETS.map((p) => (
           <SelectItem key={p.value}>{p.label}</SelectItem>
         ))}
       </Select>
-
-      {preset === "custom" && (
-        <div className="grid grid-cols-2 gap-4">
-          <Input type="date" label="Od" value={dateFrom} onValueChange={onDateFromChange} />
-          <Input type="date" label="Do" value={dateTo} onValueChange={onDateToChange} />
-        </div>
-      )}
     </div>
   );
 }

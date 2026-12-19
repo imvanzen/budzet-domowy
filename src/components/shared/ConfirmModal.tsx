@@ -1,7 +1,6 @@
 "use client";
 
 import { Modal, ModalContent, ModalHeader, ModalBody, ModalFooter, Button } from "@heroui/react";
-import { HiExclamationTriangle } from "react-icons/hi2";
 
 type ConfirmModalProps = {
   isOpen: boolean;
@@ -25,14 +24,11 @@ export function ConfirmModal({
   isDanger = false,
 }: ConfirmModalProps) {
   return (
-    <Modal isOpen={isOpen} onClose={onClose}>
+    <Modal isOpen={isOpen} onClose={onClose} size="sm">
       <ModalContent>
-        <ModalHeader className="flex items-center gap-2">
-          {isDanger && <HiExclamationTriangle className="text-xl text-danger" aria-hidden />}
-          {title}
-        </ModalHeader>
+        <ModalHeader className="font-medium">{title}</ModalHeader>
         <ModalBody>
-          <p>{message}</p>
+          <p className="text-sm text-default-500">{message}</p>
         </ModalBody>
         <ModalFooter>
           <Button variant="light" onPress={onClose}>

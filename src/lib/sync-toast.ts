@@ -46,11 +46,3 @@ export async function showSyncToast<T>(
 
   return syncPromise;
 }
-
-export function showSuccessToast(title: string): void {
-  addToast({
-    title,
-    color: "success",
-    timeout: 3000,
-  });
-}

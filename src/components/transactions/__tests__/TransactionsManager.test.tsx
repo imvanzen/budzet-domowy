@@ -110,7 +110,7 @@ describe("TransactionsManager", () => {
         />,
       );
 
-      expect(screen.getByText("Lista transakcji")).toBeInTheDocument();
+      expect(screen.getByText("Transakcje")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: /dodaj transakcję/i })).toHaveAttribute(
         "href",
         "/transactions/new",
@@ -191,7 +191,7 @@ describe("TransactionsManager", () => {
       );
 
       await waitFor(() => {
-        const header = screen.getByText("Lista transakcji").parentElement;
+        const header = screen.getByText("Transakcje").parentElement;
         expect(header).not.toBeNull();
         expect(within(header as HTMLElement).getByText("1")).toBeInTheDocument();
       });

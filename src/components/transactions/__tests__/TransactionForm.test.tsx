@@ -25,7 +25,13 @@ import { editTransaction } from "@/app/transactions/actions";
 describe("TransactionForm", () => {
   const categories: Category[] = [
     { id: "cat-1", userId: "user-1", name: "Food", createdAt: new Date(), updatedAt: new Date() },
-    { id: "cat-2", userId: "user-1", name: "Transport", createdAt: new Date(), updatedAt: new Date() },
+    {
+      id: "cat-2",
+      userId: "user-1",
+      name: "Transport",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
   ];
 
   beforeEach(() => {
@@ -84,7 +90,7 @@ describe("TransactionForm", () => {
       });
     });
 
-    it("should show error for missing transaction type", async () => {
+    it("should default to expense and require a category", async () => {
       const user = userEvent.setup();
       const { container } = render(<TransactionForm categories={categories} />);
 
@@ -99,7 +105,10 @@ describe("TransactionForm", () => {
       }
 
       await waitFor(() => {
-        expect(screen.getByText("Wybierz typ transakcji")).toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: "Wydatek" })).toHaveAttribute(
+          "aria-selected",
+          "true",
+        );
         expect(screen.getByText("Wybierz co najmniej jedną kategorię")).toBeInTheDocument();
       });
     });

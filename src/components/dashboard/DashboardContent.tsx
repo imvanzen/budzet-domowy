@@ -1,24 +1,27 @@
 "use client";
 
-import { Card, CardBody } from "@heroui/card";
+import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { type DashboardData, getDashboardData } from "@/app/actions";
+import { BudgetMeter } from "@/components/budgets/BudgetMeter";
+import { Page } from "@/components/layout/Page";
+import { Section } from "@/components/layout/Section";
 import { type PeriodPreset, SelectPeriod } from "@/components/shared/SelectPeriod";
-import { DashboardChartsSkeleton } from "@/components/skeletons/DashboardChartsSkeleton";
-import { SummaryCardsSkeleton } from "@/components/skeletons/SummaryCardsSkeleton";
 import type { Currency } from "@/db/schema";
 import { getDateRangeFromPreset } from "@/lib/dateRange";
 import { formatDateInput } from "@/lib/format";
-import { ExpensesPieChart } from "./ExpensesPieChart";
+import type { BudgetWithUsage } from "@/services/budgets";
+import { ExpensesByCategory } from "./ExpensesByCategory";
 import { IncomeExpenseBarChart } from "./IncomeExpenseBarChart";
 import { SummaryCards } from "./SummaryCards";
 
 type DashboardContentProps = {
   initialData: DashboardData;
+  budgets: BudgetWithUsage[];
   currency: Currency;
 };
 
-export function DashboardContent({ initialData, currency }: DashboardContentProps) {
+export function DashboardContent({ initialData, budgets, currency }: DashboardContentProps) {
   const [preset, setPreset] = useState<PeriodPreset>("current-month");
   const now = new Date();
   const [dateFrom, setDateFrom] = useState(
@@ -29,60 +32,60 @@ export function DashboardContent({ initialData, currency }: DashboardContentProp
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
-    const fetchData = () => {
-      startTransition(async () => {
-        const { dateFrom: from, dateTo: to } = getDateRangeFromPreset(preset, dateFrom, dateTo);
-
-        const newData = await getDashboardData({
-          dateFrom: from,
-          dateTo: to,
-        });
-
-        setData(newData);
-      });
-    };
-
-    fetchData();
+    startTransition(async () => {
+      const { dateFrom: from, dateTo: to } = getDateRangeFromPreset(preset, dateFrom, dateTo);
+      setData(await getDashboardData({ dateFrom: from, dateTo: to }));
+    });
   }, [preset, dateFrom, dateTo]);
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardBody>
-          <SelectPeriod
-            preset={preset}
-            dateFrom={dateFrom}
-            dateTo={dateTo}
-            onPresetChange={setPreset}
-            onDateFromChange={setDateFrom}
-            onDateToChange={setDateTo}
-          />
-        </CardBody>
-      </Card>
+    <Page
+      title="Przegląd"
+      action={
+        <SelectPeriod
+          preset={preset}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          onPresetChange={setPreset}
+          onDateFromChange={setDateFrom}
+          onDateToChange={setDateTo}
+        />
+      }
+    >
+      <div
+        className={`space-y-14 transition-opacity ${isPending ? "opacity-50" : ""}`}
+        aria-busy={isPending}
+      >
+        <SummaryCards {...data.summary} currency={currency} />
 
-      {isPending ? (
-        <>
-          <SummaryCardsSkeleton />
-          <DashboardChartsSkeleton />
-        </>
-      ) : (
-        <>
-          <SummaryCards
-            totalIncome={data.summary.totalIncome}
-            totalExpense={data.summary.totalExpense}
-            balance={data.summary.balance}
-            plannedIncome={data.summary.plannedIncome}
-            plannedExpense={data.summary.plannedExpense}
-            forecast={data.summary.forecast}
-            currency={currency}
-          />
-
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <ExpensesPieChart data={data.expensesByCategory} currency={currency} />
+        <div className="grid grid-cols-1 gap-14 lg:grid-cols-2">
+          <Section title="Wydatki według kategorii">
+            <ExpensesByCategory data={data.expensesByCategory} currency={currency} />
+          </Section>
+          <Section title="Wpływy i wydatki">
             <IncomeExpenseBarChart data={data.monthlyData} currency={currency} />
-          </div>
-        </>
-      )}
-    </div>
+          </Section>
+        </div>
+
+        <Section
+          title="Budżety w tym miesiącu"
+          action={
+            <Link href="/budgets" className="text-sm text-default-500 hover:text-foreground">
+              Wszystkie budżety
+            </Link>
+          }
+        >
+          {budgets.length === 0 ? (
+            <p className="text-sm text-default-400">Brak budżetów na ten miesiąc.</p>
+          ) : (
+            <div className="divide-y divide-divider">
+              {budgets.map((budget) => (
+                <BudgetMeter key={budget.id} budget={budget} currency={currency} />
+              ))}
+            </div>
+          )}
+        </Section>
+      </div>
+    </Page>
   );
 }

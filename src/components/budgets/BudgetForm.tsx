@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Input } from "@heroui/input";
 import { Select, SelectItem } from "@heroui/select";
 import { Button } from "@heroui/button";
-import { HiPlus } from "react-icons/hi2";
 import { addBudget } from "@/app/budgets/actions";
 import type { Category } from "@/db/schema";
 import { selectionToIds } from "@/lib/selection";
@@ -50,7 +49,7 @@ export function BudgetForm({ categories }: { categories: Category[] }) {
         label="Plan"
         type="number"
         step="0.01"
-        placeholder="0.00"
+        placeholder="0,00"
         value={plannedAmount}
         onValueChange={setPlannedAmount}
       />
@@ -70,13 +69,7 @@ export function BudgetForm({ categories }: { categories: Category[] }) {
           {error}
         </p>
       )}
-      <Button
-        type="submit"
-        color="primary"
-        className="w-full"
-        isLoading={pending}
-        startContent={<HiPlus aria-hidden />}
-      >
+      <Button type="submit" color="primary" className="w-full" isLoading={pending}>
         Dodaj budżet
       </Button>
     </form>

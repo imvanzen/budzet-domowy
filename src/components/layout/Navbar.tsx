@@ -20,7 +20,7 @@ export function Navbar() {
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-40 bg-background/80 backdrop-blur">
+    <header className="sticky top-0 z-40 bg-background/80 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-2 px-6 py-4">
         <Link href="/" className="text-sm font-semibold tracking-tight">
           Budżet Domowy

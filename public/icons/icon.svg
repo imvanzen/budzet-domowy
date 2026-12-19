@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Ikona aplikacji Budżet Domowy: portfel na ciemnym tle (kolory z motywu src/styles/hero.ts) -->
+  <rect width="512" height="512" fill="#18181b"/>
+  <g fill="none" stroke="#fafafa" stroke-width="22" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M150 186 L318 130 C334 125 346 134 346 150 L346 176"/>
+    <rect x="126" y="176" width="260" height="196" rx="28"/>
+    <path d="M386 240 H318 C300 240 288 252 288 270 C288 288 300 300 318 300 H386"/>
+  </g>
+  <circle cx="320" cy="270" r="12" fill="#fafafa"/>
+</svg>

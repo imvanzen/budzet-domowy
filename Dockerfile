@@ -15,6 +15,8 @@ FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 COPY --from=builder /app/.next/standalone ./
+# Tryb standalone nie kopiuje public/ (manifest PWA odwołuje się do ikon z public/icons)
+COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next/static ./.next/static
 USER node
 EXPOSE 3000

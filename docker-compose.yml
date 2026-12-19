@@ -35,8 +35,9 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:-zmien-mnie-na-dlugi-losowy-ciag-znakow}
       APP_TIMEZONE: Europe/Warsaw
       TZ: Europe/Warsaw
-      # Lokalnie po http — ciasteczko sesji bez flagi Secure
-      COOKIE_SECURE: "false"
+      # Ciasteczko sesji z flagą Secure: dostęp po HTTPS (Tailscale Serve) lub http://localhost.
+      # Po zwykłym http (np. http://<ip>:3000) logowanie nie zadziała — wtedy ustaw "false".
+      COOKIE_SECURE: "true"
     depends_on:
       migrate:
         condition: service_completed_successfully

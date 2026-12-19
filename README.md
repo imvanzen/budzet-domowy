@@ -58,6 +58,24 @@ SEED=1 docker compose up --build     # to samo z danymi przykładowymi
 Aplikacja: [http://localhost:3000](http://localhost:3000). Konto przykładowe (przy `SEED=1`): `demo@budzet.local` / `demo1234`.
 W środowisku innym niż lokalne ustaw własny `SESSION_SECRET`.
 
+### Dostęp z telefonu: Tailscale Serve (HTTPS) i PWA
+
+Aplikację można udostępnić w sieci Tailscale po HTTPS (wymaga włączonych certyfikatów HTTPS w panelu Tailscale, zakładka DNS):
+
+```bash
+tailscale serve --bg 3000     # https://<maszyna>.<tailnet>.ts.net → http://localhost:3000
+tailscale serve status
+```
+
+Ciasteczko sesji ma flagę `Secure` (`COOKIE_SECURE: "true"` w `docker-compose.yml`), więc logowanie działa tylko:
+
+- po HTTPS, np. `https://<maszyna>.<tailnet>.ts.net`,
+- na `http://localhost:3000` (przeglądarki traktują localhost jako bezpieczny kontekst).
+
+Po zwykłym http z innego adresu, np. `http://100.x.y.z:3000`, przeglądarka odrzuci ciasteczko i logowanie nie zadziała. Jeśli taki dostęp jest konieczny, ustaw `COOKIE_SECURE: "false"` (niezalecane).
+
+Aplikacja ma manifest PWA (`src/app/manifest.ts`) i ikony w `public/icons/`. Ikony PNG generuje się z `public/icons/icon.svg` poleceniem `node scripts/generate-icons.mjs`. Instalacja na iPhonie: otwórz adres HTTPS w Safari → **Udostępnij** → **Do ekranu początkowego** → **Dodaj**.
+
 ### Lokalnie
 
 **Wymagania:** Node.js 22+, pnpm 10, PostgreSQL

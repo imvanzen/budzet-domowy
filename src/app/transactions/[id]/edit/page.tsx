@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { HiArrowsRightLeft } from "react-icons/hi2";
 import { getCategories } from "@/services/categories";
+import { requireUserId } from "@/lib/auth";
 import { getTransaction } from "@/services/transactions";
 import { TransactionFormPage } from "@/components/transactions/TransactionFormPage";
 
@@ -10,7 +11,11 @@ type EditTransactionPageProps = {
 };
 
 async function EditTransactionContent({ id }: { id: string }) {
-  const [transaction, categories] = await Promise.all([getTransaction(id), getCategories()]);
+  const userId = await requireUserId();
+  const [transaction, categories] = await Promise.all([
+    getTransaction(userId, id),
+    getCategories(userId),
+  ]);
 
   if (!transaction) {
     notFound();

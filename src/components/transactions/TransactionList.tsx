@@ -17,10 +17,10 @@ import { transactionType } from "@/db/schema";
 import type { Currency } from "@/db/schema";
 import { ConfirmModal } from "@/components/shared/ConfirmModal";
 import { removeTransaction } from "@/app/transactions/actions";
-import type { TransactionWithCategory } from "@/services/transactions";
+import type { TransactionWithCategories } from "@/services/transactions";
 
 interface TransactionListProps {
-  transactions: TransactionWithCategory[];
+  transactions: TransactionWithCategories[];
   currency: Currency;
   pendingIds?: Set<string>;
 }
@@ -80,6 +80,11 @@ export function TransactionList({
                     )}
                     {transaction.type === transactionType.INCOME ? "Przychód" : "Wydatek"}
                   </span>
+                  {transaction.planned && (
+                    <span className="rounded-full bg-warning-100 px-2 py-1 text-xs font-medium text-warning-800">
+                      Zaplanowana
+                    </span>
+                  )}
                   {isPending && <span className="text-xs text-default-400">Zapisywanie...</span>}
                   <span className="flex items-center gap-1 text-sm text-default-500">
                     <HiCalendarDays className="text-default-400" aria-hidden />
@@ -87,10 +92,10 @@ export function TransactionList({
                   </span>
                 </div>
                 <div className="mt-1">
-                  {transaction.category && (
+                  {transaction.categories.length > 0 && (
                     <span className="flex items-center gap-1 text-sm text-default-600">
                       <HiTag className="text-default-400" aria-hidden />
-                      {transaction.category.name}
+                      {transaction.categories.map((c) => c.name).join(", ")}
                     </span>
                   )}
                   {transaction.description && (

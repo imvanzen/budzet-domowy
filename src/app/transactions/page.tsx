@@ -5,12 +5,14 @@ import { TransactionsManager } from "@/components/transactions/TransactionsManag
 import { getCategories } from "@/services/categories";
 import { getSettings } from "@/services/settings";
 import { getPaginatedTransactions } from "@/services/transactions";
+import { requireUserId } from "@/lib/auth";
 
 async function TransactionsContent() {
+  const userId = await requireUserId();
   const [initialData, categories, settings] = await Promise.all([
-    getPaginatedTransactions(),
-    getCategories(),
-    getSettings(),
+    getPaginatedTransactions(userId),
+    getCategories(userId),
+    getSettings(userId),
   ]);
 
   return (

@@ -7,6 +7,7 @@ import type {
   MonthlyData,
   TransactionFilters,
 } from "@/services/transactions";
+import { requireUserId } from "@/lib/auth";
 
 export type DashboardData = {
   summary: SummaryData;
@@ -15,15 +16,11 @@ export type DashboardData = {
 };
 
 export async function getDashboardData(filters?: TransactionFilters): Promise<DashboardData> {
+  const userId = await requireUserId();
   const [summary, expensesByCategory, monthlyData] = await Promise.all([
-    getSummary(filters),
-    getExpensesByCategory(filters),
-    getMonthlyComparison(filters),
+    getSummary(userId, filters),
+    getExpensesByCategory(userId, filters),
+    getMonthlyComparison(userId, filters),
   ]);
-
-  return {
-    summary,
-    expensesByCategory,
-    monthlyData,
-  };
+  return { summary, expensesByCategory, monthlyData };
 }

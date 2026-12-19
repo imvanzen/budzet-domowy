@@ -27,6 +27,7 @@ describe("CategoryForm", () => {
     it("should render form in edit mode with pre-filled data", () => {
       const category = {
         id: "cat-1",
+        userId: "user-1",
         name: "Test Category",
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -42,6 +43,7 @@ describe("CategoryForm", () => {
     it("should show cancel button in edit mode", () => {
       const category = {
         id: "cat-1",
+        userId: "user-1",
         name: "Test Category",
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -160,6 +162,7 @@ describe("CategoryForm", () => {
       const user = userEvent.setup();
       const category = {
         id: "cat-1",
+        userId: "user-1",
         name: "Original Name",
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -240,6 +243,7 @@ describe("CategoryForm", () => {
       const onCancel = vi.fn();
       const category = {
         id: "cat-1",
+        userId: "user-1",
         name: "Test Category",
         createdAt: new Date(),
         updatedAt: new Date(),

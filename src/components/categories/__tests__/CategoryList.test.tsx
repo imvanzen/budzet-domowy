@@ -14,12 +14,14 @@ describe("CategoryList", () => {
   const mockCategories: Category[] = [
     {
       id: "cat-1",
+      userId: "user-1",
       name: "Food",
       createdAt: new Date("2024-01-01"),
       updatedAt: new Date("2024-01-01"),
     },
     {
       id: "cat-2",
+      userId: "user-1",
       name: "Transport",
       createdAt: new Date("2024-01-02"),
       updatedAt: new Date("2024-01-02"),

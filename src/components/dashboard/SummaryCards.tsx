@@ -1,5 +1,5 @@
 import { Card, CardBody } from "@heroui/card";
-import { HiArrowTrendingUp, HiArrowTrendingDown, HiScale } from "react-icons/hi2";
+import { HiArrowTrendingUp, HiArrowTrendingDown, HiScale, HiCalendarDays } from "react-icons/hi2";
 import { formatCurrency } from "@/lib/format";
 import type { Currency } from "@/db/schema";
 
@@ -7,12 +7,23 @@ type SummaryCardsProps = {
   totalIncome: number;
   totalExpense: number;
   balance: number;
+  plannedIncome?: number;
+  plannedExpense?: number;
+  forecast?: number;
   currency: Currency;
 };
 
-export function SummaryCards({ totalIncome, totalExpense, balance, currency }: SummaryCardsProps) {
+export function SummaryCards({
+  totalIncome,
+  totalExpense,
+  balance,
+  plannedIncome = 0,
+  plannedExpense = 0,
+  forecast = balance,
+  currency,
+}: SummaryCardsProps) {
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
       <Card>
         <CardBody className="flex items-center gap-4">
           <div className="rounded-full bg-success-100 p-3 dark:bg-success-900/30">
@@ -61,6 +72,24 @@ export function SummaryCards({ totalIncome, totalExpense, balance, currency }: S
               className={`mt-1 text-2xl font-bold ${balance >= 0 ? "text-success" : "text-danger"}`}
             >
               {formatCurrency(balance, currency)}
+            </p>
+          </div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardBody className="flex items-center gap-4">
+          <div className="rounded-full bg-warning-100 p-3 dark:bg-warning-900/30">
+            <HiCalendarDays className="text-2xl text-warning" aria-hidden />
+          </div>
+          <div>
+            <p className="text-sm text-default-500">Prognoza z zaplanowanymi</p>
+            <p className={`mt-1 text-2xl font-bold ${forecast >= 0 ? "text-success" : "text-danger"}`}>
+              {formatCurrency(forecast, currency)}
+            </p>
+            <p className="text-xs text-default-500">
+              zaplanowane: +{formatCurrency(plannedIncome, currency)} / −
+              {formatCurrency(plannedExpense, currency)}
             </p>
           </div>
         </CardBody>

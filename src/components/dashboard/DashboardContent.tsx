@@ -71,6 +71,9 @@ export function DashboardContent({ initialData, currency }: DashboardContentProp
             totalIncome={data.summary.totalIncome}
             totalExpense={data.summary.totalExpense}
             balance={data.summary.balance}
+            plannedIncome={data.summary.plannedIncome}
+            plannedExpense={data.summary.plannedExpense}
+            forecast={data.summary.forecast}
             currency={currency}
           />
 

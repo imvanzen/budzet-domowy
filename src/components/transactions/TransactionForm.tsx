@@ -6,18 +6,21 @@ import { Button } from "@heroui/button";
 import { Input } from "@heroui/input";
 import { Select, SelectItem } from "@heroui/select";
 import { HiCheck, HiPlus, HiXMark } from "react-icons/hi2";
-import { Textarea, DatePicker, Autocomplete, AutocompleteItem } from "@heroui/react";
+import { Textarea, DatePicker } from "@heroui/react";
 import type { DateValue } from "@internationalized/date";
 import { today, getLocalTimeZone } from "@internationalized/date";
 import { editTransaction } from "@/app/transactions/actions";
-import { calendarDateToDate, dateToCalendarDate, getMaxSelectableDate } from "@/lib/dateRange";
+import { calendarDateToDate, dateToCalendarDate } from "@/lib/dateRange";
+import { isPlanned } from "@/lib/planning";
 import { setPendingTransaction } from "@/lib/pending-transaction";
 import { showSyncToast } from "@/lib/sync-toast";
-import type { Category, Transaction } from "@/db/schema";
+import type { Category } from "@/db/schema";
+import { selectionToIds } from "@/lib/selection";
+import type { TransactionWithCategories } from "@/services/transactions";
 
 interface TransactionFormProps {
   categories: Category[];
-  transaction?: Transaction;
+  transaction?: TransactionWithCategories;
   onCancel?: () => void;
 }
 
@@ -25,6 +28,7 @@ type FieldErrors = {
   amount?: string;
   type?: string;
   date?: string;
+  categories?: string;
   description?: string;
 };
 
@@ -37,7 +41,7 @@ export function TransactionForm({ categories, transaction, onCancel }: Transacti
   const [amount, setAmount] = useState("");
   const [type, setType] = useState<"INCOME" | "EXPENSE" | "">("");
   const [dateValue, setDateValue] = useState<DateValue>(() => today(getLocalTimeZone()));
-  const [categoryId, setCategoryId] = useState<string>("");
+  const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [description, setDescription] = useState("");
 
   useEffect(() => {
@@ -45,7 +49,7 @@ export function TransactionForm({ categories, transaction, onCancel }: Transacti
       setAmount(transaction.amount.toString());
       setType(transaction.type as "INCOME" | "EXPENSE");
       setDateValue(dateToCalendarDate(new Date(transaction.date)));
-      setCategoryId(transaction.categoryId || "");
+      setCategoryIds(transaction.categories.map((c) => c.id));
       setDescription(transaction.description || "");
     }
   }, [transaction]);
@@ -62,9 +66,8 @@ export function TransactionForm({ categories, transaction, onCancel }: Transacti
       errors.type = "Wybierz typ transakcji";
     }
 
-    const maxDate = getMaxSelectableDate();
-    if (dateValue.compare(maxDate) > 0) {
-      errors.date = "Data nie może być z przyszłości";
+    if (categoryIds.length === 0) {
+      errors.categories = "Wybierz co najmniej jedną kategorię";
     }
 
     if (description.length > 500) {
@@ -87,7 +90,7 @@ export function TransactionForm({ categories, transaction, onCancel }: Transacti
     const parsedAmount = parseFloat(amount);
     const selectedDate = calendarDateToDate(dateValue);
     const transactionType = type as "INCOME" | "EXPENSE";
-    const selectedCategory = categories.find((c) => c.id === categoryId);
+    const selectedCategories = categories.filter((c) => categoryIds.includes(c.id));
 
     if (isEditMode) {
       startTransition(async () => {
@@ -97,7 +100,7 @@ export function TransactionForm({ categories, transaction, onCancel }: Transacti
               amount: parsedAmount,
               type: transactionType,
               date: selectedDate,
-              categoryId: categoryId || null,
+              categoryIds,
               description: description || null,
             });
 
@@ -123,8 +126,7 @@ export function TransactionForm({ categories, transaction, onCancel }: Transacti
       amount: parsedAmount,
       type: transactionType,
       date: selectedDate.toISOString(),
-      categoryId: categoryId || null,
-      categoryName: selectedCategory?.name ?? null,
+      categories: selectedCategories.map((c) => ({ id: c.id, name: c.name })),
       description: description || null,
     });
 
@@ -175,25 +177,32 @@ export function TransactionForm({ categories, transaction, onCancel }: Transacti
               setFieldErrors((prev) => ({ ...prev, date: undefined }));
             }
           }}
-          maxValue={getMaxSelectableDate()}
           showMonthAndYearPickers
+          description={
+            isPlanned(calendarDateToDate(dateValue))
+              ? "Data przyszła: transakcja zostanie oznaczona jako zaplanowana"
+              : undefined
+          }
           isInvalid={!!fieldErrors.date}
           errorMessage={fieldErrors.date}
         />
 
-        <Autocomplete
-          label="Kategoria"
-          placeholder="Wyszukaj kategorię (opcjonalnie)"
-          selectedKey={categoryId || null}
-          onSelectionChange={(key) => {
-            setCategoryId((key as string) || "");
+        <Select
+          label="Kategorie"
+          selectionMode="multiple"
+          placeholder="Wybierz kategorie"
+          selectedKeys={categoryIds}
+          onSelectionChange={(keys) => {
+            setCategoryIds(selectionToIds(keys, categories.map((c) => c.id)));
+            setFieldErrors((prev) => ({ ...prev, categories: undefined }));
           }}
-          allowsCustomValue={false}
+          isInvalid={!!fieldErrors.categories}
+          errorMessage={fieldErrors.categories}
         >
           {categories.map((category) => (
-            <AutocompleteItem key={category.id}>{category.name}</AutocompleteItem>
+            <SelectItem key={category.id}>{category.name}</SelectItem>
           ))}
-        </Autocomplete>
+        </Select>
       </div>
 
       <Textarea

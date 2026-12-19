@@ -3,8 +3,6 @@ import { render, screen, waitFor } from "@/__tests__/test-utils";
 import userEvent from "@testing-library/user-event";
 import { fireEvent } from "@testing-library/react";
 import { TransactionForm } from "../TransactionForm";
-import { useTestDb } from "@/__tests__/db/helpers";
-import { seedTestDb } from "@/__tests__/db/fixtures";
 import type { Category } from "@/db/schema";
 
 const mockPush = vi.fn();
@@ -19,16 +17,18 @@ vi.mock("@/lib/pending-transaction", () => ({
   setPendingTransaction: vi.fn(),
 }));
 
-import { setPendingTransaction } from "@/lib/pending-transaction";
+vi.mock("@/app/transactions/actions", () => ({ editTransaction: vi.fn() }));
+vi.mock("@/lib/sync-toast", () => ({ showSyncToast: (fn: () => Promise<unknown>) => fn() }));
+
+import { editTransaction } from "@/app/transactions/actions";
 
 describe("TransactionForm", () => {
-  const testDb = useTestDb();
-  let categories: Category[] = [];
+  const categories: Category[] = [
+    { id: "cat-1", userId: "user-1", name: "Food", createdAt: new Date(), updatedAt: new Date() },
+    { id: "cat-2", userId: "user-1", name: "Transport", createdAt: new Date(), updatedAt: new Date() },
+  ];
 
-  beforeEach(async () => {
-    await seedTestDb(testDb.db);
-    const allCategories = await testDb.db.query.categories.findMany();
-    categories = allCategories;
+  beforeEach(() => {
     vi.clearAllMocks();
   });
 
@@ -39,7 +39,7 @@ describe("TransactionForm", () => {
       expect(screen.getByLabelText("Kwota")).toBeInTheDocument();
       expect(screen.getAllByLabelText("Typ").length).toBeGreaterThan(0);
       expect(screen.getAllByLabelText("Data").length).toBeGreaterThan(0);
-      expect(screen.getByText("Kategoria")).toBeInTheDocument();
+      expect(screen.getAllByText("Kategorie").length).toBeGreaterThan(0);
       expect(screen.getByLabelText("Opis")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /dodaj transakcję/i })).toBeInTheDocument();
     });
@@ -100,39 +100,42 @@ describe("TransactionForm", () => {
 
       await waitFor(() => {
         expect(screen.getByText("Wybierz typ transakcji")).toBeInTheDocument();
+        expect(screen.getByText("Wybierz co najmniej jedną kategorię")).toBeInTheDocument();
       });
     });
   });
 
   describe("form submission", () => {
-    it("should redirect with pending transaction on valid submit", async () => {
+    it("should save edited transaction with all its categories", async () => {
       const user = userEvent.setup();
+      vi.mocked(editTransaction).mockResolvedValue({ success: true });
+      const transaction = {
+        id: "t-1",
+        userId: "user-1",
+        amount: 145,
+        type: "EXPENSE" as const,
+        date: new Date(2026, 11, 14),
+        description: "Kolacja",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        planned: false,
+        categories: [
+          { id: "cat-1", name: "Food" },
+          { id: "cat-2", name: "Transport" },
+        ],
+      };
 
-      render(<TransactionForm categories={categories} />);
-
-      const amountInput = screen.getByLabelText("Kwota");
-      const typeButton = screen.getByRole("button", { name: /wybierz typ/i });
-      const submitButton = screen.getByRole("button", {
-        name: /dodaj transakcję/i,
-      });
-
-      await user.type(amountInput, "100.50");
-      await user.click(typeButton);
-
-      const incomeOption = await screen.findByRole("option", {
-        name: /przychód/i,
-      });
-      await user.click(incomeOption);
-      await user.click(submitButton);
+      render(<TransactionForm categories={categories} transaction={transaction} />);
+      await user.click(screen.getByRole("button", { name: /zapisz/i }));
 
       await waitFor(() => {
-        expect(setPendingTransaction).toHaveBeenCalledWith(
-          expect.objectContaining({
-            amount: 100.5,
-            type: "INCOME",
-            date: expect.any(String),
-          }),
-        );
+        expect(editTransaction).toHaveBeenCalledWith("t-1", {
+          amount: 145,
+          type: "EXPENSE",
+          date: new Date(2026, 11, 14),
+          description: "Kolacja",
+          categoryIds: ["cat-1", "cat-2"],
+        });
         expect(mockPush).toHaveBeenCalledWith("/transactions");
       });
     });

@@ -1,72 +1,23 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { changeCurrency } from "../actions";
 import * as settingsService from "@/services/settings";
 
-// Mock the settings service
-vi.mock("@/services/settings", () => ({
-  updateSettings: vi.fn(),
-}));
+vi.mock("@/services/settings", () => ({ updateSettings: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ requireUserId: vi.fn(async () => "user-1") }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-// Mock next/cache
-vi.mock("next/cache", () => ({
-  revalidatePath: vi.fn(),
-}));
-
-describe("Settings Actions", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+describe("changeCurrency", () => {
+  it("zapisuje walutę zalogowanego użytkownika", async () => {
+    expect(await changeCurrency("EUR")).toEqual({ success: true });
+    expect(settingsService.updateSettings).toHaveBeenCalledWith("user-1", "EUR");
   });
 
-  describe("changeCurrency", () => {
-    it("should update currency to PLN", async () => {
-      const mockSettings = {
-        id: "singleton",
-        currency: "PLN" as const,
-      };
-
-      vi.mocked(settingsService.updateSettings).mockResolvedValue(mockSettings as any);
-
-      const result = await changeCurrency("PLN");
-
-      expect(result.success).toBe(true);
-      expect(settingsService.updateSettings).toHaveBeenCalledWith("PLN");
-    });
-
-    it("should update currency to EUR", async () => {
-      const mockSettings = {
-        id: "singleton",
-        currency: "EUR" as const,
-      };
-
-      vi.mocked(settingsService.updateSettings).mockResolvedValue(mockSettings as any);
-
-      const result = await changeCurrency("EUR");
-
-      expect(result.success).toBe(true);
-      expect(settingsService.updateSettings).toHaveBeenCalledWith("EUR");
-    });
-
-    it("should update currency to USD", async () => {
-      const mockSettings = {
-        id: "singleton",
-        currency: "USD" as const,
-      };
-
-      vi.mocked(settingsService.updateSettings).mockResolvedValue(mockSettings as any);
-
-      const result = await changeCurrency("USD");
-
-      expect(result.success).toBe(true);
-      expect(settingsService.updateSettings).toHaveBeenCalledWith("USD");
-    });
-
-    it("should handle database errors gracefully", async () => {
-      vi.mocked(settingsService.updateSettings).mockRejectedValue(new Error("Database error"));
-
-      const result = await changeCurrency("PLN");
-
-      expect(result.success).toBe(false);
-      expect(result.error).toBe("Wystąpił błąd podczas zmiany waluty");
+  it("zwraca komunikat przy błędzie", async () => {
+    vi.mocked(settingsService.updateSettings).mockRejectedValue(new Error("db"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await changeCurrency("USD")).toEqual({
+      success: false,
+      error: "Wystąpił błąd podczas zmiany waluty",
     });
   });
 });

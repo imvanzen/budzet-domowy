@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@/__tests__/test-utils";
 import { TransactionList } from "../TransactionList";
 import { transactionType } from "@/db/schema";
-import type { Transaction } from "@/db/schema";
+import type { TransactionWithCategories } from "@/services/transactions";
 
 // Mock the server actions
 vi.mock("@/app/transactions/actions", () => ({
@@ -10,17 +10,18 @@ vi.mock("@/app/transactions/actions", () => ({
 }));
 
 describe("TransactionList", () => {
-  const mockTransactions: Array<Transaction & { category: { name: string } | null }> = [
+  const mockTransactions: TransactionWithCategories[] = [
     {
       id: "trans-1",
       amount: 100.5,
       type: transactionType.INCOME,
       date: new Date("2024-01-15"),
       description: "Salary",
-      categoryId: "cat-1",
+      userId: "user-1",
       createdAt: new Date(),
       updatedAt: new Date(),
-      category: { name: "Work" },
+      categories: [{ id: "c", name: "Work" }],
+      planned: false,
     },
     {
       id: "trans-2",
@@ -28,10 +29,11 @@ describe("TransactionList", () => {
       type: transactionType.EXPENSE,
       date: new Date("2024-01-16"),
       description: "Groceries",
-      categoryId: "cat-2",
+      userId: "user-1",
       createdAt: new Date(),
       updatedAt: new Date(),
-      category: { name: "Food" },
+      categories: [{ id: "c", name: "Food" }],
+      planned: false,
     },
     {
       id: "trans-3",
@@ -39,10 +41,11 @@ describe("TransactionList", () => {
       type: transactionType.INCOME,
       date: new Date("2024-01-17"),
       description: null,
-      categoryId: null,
+      userId: "user-1",
       createdAt: new Date(),
       updatedAt: new Date(),
-      category: null,
+      categories: [],
+      planned: false,
     },
   ];
 

@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@/__tests__/test-utils";
 import { TransactionsManager } from "../TransactionsManager";
 import { transactionType } from "@/db/schema";
 import type { Category } from "@/db/schema";
-import type { PaginatedResult, TransactionWithCategory } from "@/services/transactions";
+import type { PaginatedResult, TransactionWithCategories } from "@/services/transactions";
 
 vi.mock("@/app/transactions/actions", () => ({
   getFilteredTransactions: vi.fn(),
@@ -34,29 +34,32 @@ describe("TransactionsManager", () => {
   const mockCategories: Category[] = [
     {
       id: "cat-1",
+      userId: "user-1",
       name: "Jedzenie",
       createdAt: new Date(),
       updatedAt: new Date(),
     },
     {
       id: "cat-2",
+      userId: "user-1",
       name: "Transport",
       createdAt: new Date(),
       updatedAt: new Date(),
     },
   ];
 
-  const mockTransactions: TransactionWithCategory[] = [
+  const mockTransactions: TransactionWithCategories[] = [
     {
       id: "trans-1",
       amount: 100.5,
       type: transactionType.INCOME,
       date: new Date("2024-01-15"),
       description: "Salary",
-      categoryId: "cat-1",
+      userId: "user-1",
       createdAt: new Date(),
       updatedAt: new Date(),
-      category: { name: "Jedzenie" },
+      categories: [{ id: "c", name: "Jedzenie" }],
+      planned: false,
     },
     {
       id: "trans-2",
@@ -64,10 +67,11 @@ describe("TransactionsManager", () => {
       type: transactionType.EXPENSE,
       date: new Date("2024-01-16"),
       description: "Groceries",
-      categoryId: "cat-2",
+      userId: "user-1",
       createdAt: new Date(),
       updatedAt: new Date(),
-      category: { name: "Transport" },
+      categories: [{ id: "c", name: "Transport" }],
+      planned: false,
     },
     {
       id: "trans-3",
@@ -75,14 +79,15 @@ describe("TransactionsManager", () => {
       type: transactionType.INCOME,
       date: new Date("2024-01-17"),
       description: null,
-      categoryId: null,
+      userId: "user-1",
       createdAt: new Date(),
       updatedAt: new Date(),
-      category: null,
+      categories: [],
+      planned: false,
     },
   ];
 
-  const mockInitialData: PaginatedResult<TransactionWithCategory> = {
+  const mockInitialData: PaginatedResult<TransactionWithCategories> = {
     items: mockTransactions,
     total: 3,
     page: 1,
@@ -156,7 +161,7 @@ describe("TransactionsManager", () => {
     });
 
     it("should update transactions when filters change", async () => {
-      const filteredData: PaginatedResult<TransactionWithCategory> = {
+      const filteredData: PaginatedResult<TransactionWithCategories> = {
         items: [mockTransactions[0]!],
         total: 1,
         page: 1,
@@ -195,7 +200,7 @@ describe("TransactionsManager", () => {
 
   describe("pagination", () => {
     it("should render pagination when there are multiple pages", () => {
-      const paginatedData: PaginatedResult<TransactionWithCategory> = {
+      const paginatedData: PaginatedResult<TransactionWithCategories> = {
         items: mockTransactions,
         total: 25,
         page: 1,

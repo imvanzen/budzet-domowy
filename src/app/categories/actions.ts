@@ -1,78 +1,66 @@
 "use server";
 
 import { createCategory, updateCategory, deleteCategory } from "@/services/categories";
+import { requireUserId } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
-import type { NewCategory } from "@/db/schema";
 import type { ActionResult } from "@/types/actions";
 
-export async function addCategory(
-  input: Omit<NewCategory, "id" | "createdAt" | "updatedAt">,
-): Promise<ActionResult<{ id: string }>> {
+function validateName(name: string | undefined): string | null {
+  if (!name || name.trim().length === 0) return "Nazwa kategorii jest wymagana";
+  if (name.length > 100) return "Nazwa nie może przekraczać 100 znaków";
+  return null;
+}
+
+// Kod 23505 to naruszenie ograniczenia unikalności w PostgreSQL
+const isUniqueViolation = (e: unknown) =>
+  (e as { code?: string; cause?: { code?: string } })?.code === "23505" ||
+  (e as { cause?: { code?: string } })?.cause?.code === "23505";
+
+function revalidateAll() {
+  revalidatePath("/categories");
+  revalidatePath("/transactions");
+  revalidatePath("/budgets");
+  revalidatePath("/");
+}
+
+export async function addCategory(input: { name: string }): Promise<ActionResult<{ id: string }>> {
+  const userId = await requireUserId();
+  const error = validateName(input.name);
+  if (error) return { success: false, error };
   try {
-    if (!input.name || input.name.trim().length === 0) {
-      return { success: false, error: "Nazwa kategorii jest wymagana" };
-    }
-
-    if (input.name.length > 100) {
-      return { success: false, error: "Nazwa nie może przekraczać 100 znaków" };
-    }
-
-    const category = await createCategory(input);
-    revalidatePath("/categories");
-
+    const category = await createCategory(userId, input.name);
+    revalidateAll();
     return { success: true, data: { id: category.id } };
-  } catch (error) {
-    console.error("Error creating category:", error);
-    return {
-      success: false,
-      error: "Wystąpił błąd podczas dodawania kategorii",
-    };
+  } catch (e) {
+    if (isUniqueViolation(e)) return { success: false, error: "Kategoria o tej nazwie już istnieje" };
+    console.error("Error creating category:", e);
+    return { success: false, error: "Wystąpił błąd podczas dodawania kategorii" };
   }
 }
 
-export async function editCategory(
-  id: string,
-  input: Partial<Omit<NewCategory, "id" | "createdAt" | "updatedAt">>,
-): Promise<ActionResult> {
+export async function editCategory(id: string, input: { name: string }): Promise<ActionResult> {
+  const userId = await requireUserId();
+  const error = validateName(input.name);
+  if (error) return { success: false, error };
   try {
-    if (input.name !== undefined) {
-      if (!input.name || input.name.trim().length === 0) {
-        return { success: false, error: "Nazwa kategorii jest wymagana" };
-      }
-
-      if (input.name.length > 100) {
-        return { success: false, error: "Nazwa nie może przekraczać 100 znaków" };
-      }
-    }
-
-    await updateCategory(id, input);
-    revalidatePath("/categories");
-    revalidatePath("/transactions");
-    revalidatePath("/");
-
+    await updateCategory(userId, id, input.name);
+    revalidateAll();
     return { success: true };
-  } catch (error) {
-    console.error("Error updating category:", error);
-    return {
-      success: false,
-      error: "Wystąpił błąd podczas edycji kategorii",
-    };
+  } catch (e) {
+    if (isUniqueViolation(e)) return { success: false, error: "Kategoria o tej nazwie już istnieje" };
+    console.error("Error updating category:", e);
+    return { success: false, error: "Wystąpił błąd podczas edycji kategorii" };
   }
 }
 
 export async function removeCategory(id: string): Promise<ActionResult> {
+  const userId = await requireUserId();
   try {
-    await deleteCategory(id);
-    revalidatePath("/categories");
-    revalidatePath("/transactions");
-    revalidatePath("/");
-
+    await deleteCategory(userId, id);
+    revalidateAll();
     return { success: true };
-  } catch (error) {
-    console.error("Error deleting category:", error);
-    return {
-      success: false,
-      error: "Wystąpił błąd podczas usuwania kategorii",
-    };
+  } catch (e) {
+    console.error("Error deleting category:", e);
+    return { success: false, error: "Wystąpił błąd podczas usuwania kategorii" };
   }
 }

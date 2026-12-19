@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { parseDate } from "@internationalized/date";
 import { transactionType } from "@/db/schema";
 import {
@@ -20,14 +20,17 @@ describe("parseTransactionFiltersFromSearchParams", () => {
     expect(result.page).toBe(1);
     expect(result.datePreset).toBe("current-year");
     expect(result.dateRange.start).toEqual(parseDate(`${now.getFullYear()}-01-01`));
-    expect(result.dateRange.end).toEqual(
-      parseDate(
-        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
-      ),
-    );
+    expect(result.dateRange.end).toEqual(parseDate(`${now.getFullYear()}-12-31`));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("should parse all supported params", () => {
+    // Zakres maja 2026 jest „poprzednim miesiącem” tylko w czerwcu 2026
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 5, 13));
     const params = new URLSearchParams({
       type: transactionType.INCOME,
       category: "cat-2",

@@ -1,4 +1,4 @@
-import { today, getLocalTimeZone, CalendarDate, type DateValue } from "@internationalized/date";
+import { CalendarDate, type DateValue } from "@internationalized/date";
 import type { RangeValue } from "@react-types/shared";
 
 export type PeriodPreset =
@@ -54,8 +54,10 @@ export function getDateRangeFromPreset(
 
   switch (preset) {
     case "current-month": {
+      // Do końca miesiąca, aby objąć także transakcje zaplanowane
       const start = startOfDay(new Date(now.getFullYear(), now.getMonth(), 1));
-      return { dateFrom: start, dateTo: todayEnd };
+      const end = endOfDay(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+      return { dateFrom: start, dateTo: end };
     }
     case "previous-month": {
       const start = startOfDay(new Date(now.getFullYear(), now.getMonth() - 1, 1));
@@ -102,8 +104,10 @@ export function getTransactionDateRangeFromPreset(
 
   switch (preset) {
     case "current-month": {
+      // Do końca miesiąca, aby objąć także transakcje zaplanowane
       const start = startOfDay(new Date(now.getFullYear(), now.getMonth(), 1));
-      return { dateFrom: start, dateTo: todayEnd };
+      const end = endOfDay(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+      return { dateFrom: start, dateTo: end };
     }
     case "previous-month": {
       const start = startOfDay(new Date(now.getFullYear(), now.getMonth() - 1, 1));
@@ -112,7 +116,8 @@ export function getTransactionDateRangeFromPreset(
     }
     case "current-year": {
       const start = startOfDay(new Date(now.getFullYear(), 0, 1));
-      return { dateFrom: start, dateTo: todayEnd };
+      const end = endOfDay(new Date(now.getFullYear(), 11, 31));
+      return { dateFrom: start, dateTo: end };
     }
     case "previous-year": {
       const year = now.getFullYear() - 1;
@@ -187,12 +192,6 @@ export function validateTransactionDateRange(value: RangeValue<DateValue> | null
     return null;
   }
 
-  const maxDate = today(getLocalTimeZone());
-
-  if (value.start.compare(maxDate) > 0 || value.end.compare(maxDate) > 0) {
-    return "Data nie może być z przyszłości";
-  }
-
   if (value.start.compare(value.end) > 0) {
     return "Data początkowa nie może być późniejsza niż data końcowa";
   }
@@ -208,10 +207,6 @@ export function calendarDateRangeToDates(value: RangeValue<DateValue>): {
   const dateTo = endOfDay(new Date(value.end.year, value.end.month - 1, value.end.day));
 
   return { dateFrom, dateTo };
-}
-
-export function getMaxSelectableDate(): DateValue {
-  return today(getLocalTimeZone());
 }
 
 export function calendarDateToDate(value: DateValue): Date {

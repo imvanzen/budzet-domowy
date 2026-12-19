@@ -23,13 +23,11 @@ describe("validateTransactionDateRange", () => {
     ).toBeNull();
   });
 
-  it("should reject future dates", () => {
+  it("should accept future dates (planned transactions)", () => {
     const futureStart = parseDate("2099-01-01");
     const futureEnd = parseDate("2099-01-31");
 
-    expect(validateTransactionDateRange({ start: futureStart, end: futureEnd })).toBe(
-      "Data nie może być z przyszłości",
-    );
+    expect(validateTransactionDateRange({ start: futureStart, end: futureEnd })).toBeNull();
   });
 
   it("should reject start date after end date", () => {
@@ -52,7 +50,7 @@ describe("validateTransactionDateRange", () => {
 });
 
 describe("getDateRangeFromPreset", () => {
-  it("should use month-to-date for current month and rolling presets", () => {
+  it("should use the whole current month and rolling presets up to today", () => {
     const currentMonth = getDateRangeFromPreset(
       "current-month",
       undefined,
@@ -67,12 +65,11 @@ describe("getDateRangeFromPreset", () => {
     );
 
     expect(currentMonth.dateFrom).toEqual(new Date(2026, 5, 1));
-    expect(currentMonth.dateTo).toEqual(new Date(2026, 5, 13, 23, 59, 59, 999));
+    expect(currentMonth.dateTo).toEqual(new Date(2026, 5, 30, 23, 59, 59, 999));
 
     expect(last3Months.dateFrom).toEqual(new Date(2026, 3, 1));
     expect(last3Months.dateTo).toEqual(new Date(2026, 5, 13, 23, 59, 59, 999));
 
-    expect(currentMonth.dateTo.getTime()).toBe(last3Months.dateTo.getTime());
     expect(currentMonth.dateFrom.getTime()).toBeGreaterThan(last3Months.dateFrom.getTime());
   });
 
@@ -110,7 +107,7 @@ describe("transaction period presets", () => {
     );
 
     expect(range.start).toEqual(parseDate("2026-01-01"));
-    expect(range.end).toEqual(parseDate("2026-06-13"));
+    expect(range.end).toEqual(parseDate("2026-12-31"));
   });
 
   it("should calculate previous year as full calendar year", () => {

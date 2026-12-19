@@ -12,14 +12,15 @@ import { TransactionListSkeleton } from "@/components/skeletons/TransactionListS
 import type { Category, Currency } from "@/db/schema";
 import { useTransactionFiltersUrl } from "@/hooks/use-transaction-filters-url";
 import { consumePendingTransaction } from "@/lib/pending-transaction";
+import { isPlanned } from "@/lib/planning";
 import { showSyncToast } from "@/lib/sync-toast";
 import { buildTransactionFiltersFromUrlState } from "@/lib/transaction-filters-url";
-import type { PaginatedResult, TransactionWithCategory } from "@/services/transactions";
+import type { PaginatedResult, TransactionWithCategories } from "@/services/transactions";
 import { TransactionFilters } from "./TransactionFilters";
 import { TransactionList } from "./TransactionList";
 
 type TransactionsManagerProps = {
-  initialData: PaginatedResult<TransactionWithCategory>;
+  initialData: PaginatedResult<TransactionWithCategories>;
   categories: Category[];
   currency: Currency;
 };
@@ -60,16 +61,17 @@ export function TransactionsManager({
 
     pendingSyncStarted.current = true;
 
-    const optimisticTransaction: TransactionWithCategory = {
+    const optimisticTransaction: TransactionWithCategories = {
       id: pending.tempId,
+      userId: "",
       amount: pending.amount,
       type: pending.type,
       date: new Date(pending.date),
-      categoryId: pending.categoryId,
       description: pending.description,
       createdAt: new Date(),
       updatedAt: new Date(),
-      category: pending.categoryName ? { name: pending.categoryName } : null,
+      categories: pending.categories,
+      planned: isPlanned(new Date(pending.date)),
     };
 
     setPendingIds((prev) => new Set(prev).add(pending.tempId));
@@ -87,8 +89,8 @@ export function TransactionsManager({
               amount: pending.amount,
               type: pending.type,
               date: new Date(pending.date),
-              categoryId: pending.categoryId,
               description: pending.description,
+              categoryIds: pending.categories.map((c) => c.id),
             });
 
             if (!result.success) {

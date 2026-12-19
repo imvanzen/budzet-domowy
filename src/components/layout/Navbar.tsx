@@ -3,10 +3,22 @@
 import { Navbar as HeroNavbar, NavbarBrand, NavbarContent, NavbarItem } from "@heroui/navbar";
 import { Link } from "@heroui/link";
 import { usePathname } from "next/navigation";
-import { HiHome, HiArrowsRightLeft, HiTag, HiCog6Tooth, HiWallet } from "react-icons/hi2";
+import { Button } from "@heroui/button";
+import {
+  HiHome,
+  HiArrowsRightLeft,
+  HiTag,
+  HiCog6Tooth,
+  HiWallet,
+  HiChartPie,
+  HiArrowRightOnRectangle,
+} from "react-icons/hi2";
+import { logout } from "@/app/login/actions";
 
 export function Navbar() {
   const pathname = usePathname();
+
+  const isAuthPage = pathname === "/login" || pathname === "/register";
 
   const isActive = (path: string) =>
     path === "/" ? pathname === path : pathname === path || pathname.startsWith(`${path}/`);
@@ -20,6 +32,7 @@ export function Navbar() {
         </Link>
       </NavbarBrand>
 
+      {!isAuthPage && (
       <NavbarContent className="hidden gap-4 sm:flex" justify="center">
         <NavbarItem isActive={isActive("/")}>
           <Link
@@ -39,6 +52,16 @@ export function Navbar() {
           >
             <HiArrowsRightLeft className="text-lg" aria-hidden />
             Transakcje
+          </Link>
+        </NavbarItem>
+        <NavbarItem isActive={isActive("/budgets")}>
+          <Link
+            color={isActive("/budgets") ? "primary" : "foreground"}
+            href="/budgets"
+            className="flex items-center gap-1.5"
+          >
+            <HiChartPie className="text-lg" aria-hidden />
+            Budżety
           </Link>
         </NavbarItem>
         <NavbarItem isActive={isActive("/categories")}>
@@ -62,6 +85,16 @@ export function Navbar() {
           </Link>
         </NavbarItem>
       </NavbarContent>
+      )}
+      {!isAuthPage && (
+        <NavbarContent justify="end">
+          <form action={logout}>
+            <Button type="submit" variant="light" size="sm" startContent={<HiArrowRightOnRectangle aria-hidden />}>
+              Wyloguj
+            </Button>
+          </form>
+        </NavbarContent>
+      )}
     </HeroNavbar>
   );
 }

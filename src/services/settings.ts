@@ -1,34 +1,17 @@
 import db from "@/db";
 import { settings } from "@/db/schema";
-import { eq } from "drizzle-orm";
 import type { Settings, Currency } from "@/db/schema";
 
-export async function getSettings(): Promise<Settings> {
-  let result = await db.query.settings.findFirst({
-    where: (s, { eq }) => eq(s.id, "singleton"),
+export async function getSettings(userId: string): Promise<Settings> {
+  const existing = await db.query.settings.findFirst({
+    where: (s, { eq }) => eq(s.userId, userId),
   });
-
-  if (!result) {
-    // Create default settings if not exists
-    const [created] = await db
-      .insert(settings)
-      .values({
-        id: "singleton",
-        currency: "PLN",
-      })
-      .returning();
-    result = created;
-  }
-
-  return result;
+  return existing ?? { userId, currency: "PLN" };
 }
 
-export async function updateSettings(currency: Currency): Promise<Settings> {
-  const [updated] = await db
-    .update(settings)
-    .set({ currency })
-    .where(eq(settings.id, "singleton"))
-    .returning();
-
-  return updated;
+export async function updateSettings(userId: string, currency: Currency): Promise<void> {
+  await db
+    .insert(settings)
+    .values({ userId, currency })
+    .onConflictDoUpdate({ target: settings.userId, set: { currency } });
 }

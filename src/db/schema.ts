@@ -1,7 +1,17 @@
-import { sqliteTable, text, real, integer } from "drizzle-orm/sqlite-core";
-import { relations } from "drizzle-orm";
+import {
+  pgTable,
+  text,
+  numeric,
+  timestamp,
+  uuid,
+  date,
+  primaryKey,
+  unique,
+  index,
+  check,
+} from "drizzle-orm/pg-core";
+import { relations, sql } from "drizzle-orm";
 
-// Enums as const objects (SQLite doesn't have native enums)
 export const transactionType = {
   INCOME: "INCOME",
   EXPENSE: "EXPENSE",
@@ -17,67 +27,140 @@ export const currency = {
 
 export type Currency = (typeof currency)[keyof typeof currency];
 
-// ============ TABLES ============
+// Kwoty przechowywane dokładnie (NUMERIC), w kodzie jako liczby
+const money = (name: string) => numeric(name, { precision: 12, scale: 2, mode: "number" });
 
-export const categories = sqliteTable("categories", {
-  id: text("id")
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
-  name: text("name").notNull().unique(),
-  createdAt: integer("created_at", { mode: "timestamp" })
-    .notNull()
-    .$defaultFn(() => new Date()),
-  updatedAt: integer("updated_at", { mode: "timestamp" })
-    .notNull()
-    .$defaultFn(() => new Date()),
+const timestamps = {
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+};
+
+// ============ TABELE ============
+
+export const users = pgTable("users", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: timestamps.createdAt,
 });
 
-export const transactions = sqliteTable("transactions", {
-  id: text("id")
-    .primaryKey()
-    .$defaultFn(() => crypto.randomUUID()),
-  amount: real("amount").notNull(), // zawsze > 0
-  type: text("type", { enum: ["INCOME", "EXPENSE"] }).notNull(),
-  date: integer("date", { mode: "timestamp" }).notNull(), // <= dziś
-  description: text("description"), // opcjonalny, max 500 znaków
-  categoryId: text("category_id").references(() => categories.id, {
-    onDelete: "set null",
-  }),
-  createdAt: integer("created_at", { mode: "timestamp" })
-    .notNull()
-    .$defaultFn(() => new Date()),
-  updatedAt: integer("updated_at", { mode: "timestamp" })
-    .notNull()
-    .$defaultFn(() => new Date()),
-});
+export const categories = pgTable(
+  "categories",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    ...timestamps,
+  },
+  (t) => [unique().on(t.userId, t.name)],
+);
 
-export const settings = sqliteTable("settings", {
-  id: text("id").primaryKey().default("singleton"), // tylko jeden rekord
+export const transactions = pgTable(
+  "transactions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    amount: money("amount").notNull(), // zawsze > 0, znak wynika z typu
+    type: text("type", { enum: ["INCOME", "EXPENSE"] }).notNull(),
+    date: timestamp("date", { withTimezone: true }).notNull(), // data przyszła = transakcja zaplanowana
+    description: text("description"),
+    ...timestamps,
+  },
+  (t) => [
+    index("transactions_user_date_idx").on(t.userId, t.date),
+    check("transactions_amount_positive", sql`${t.amount} > 0`),
+  ],
+);
+
+export const budgets = pgTable("budgets", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  month: date("month", { mode: "string" }).notNull(), // pierwszy dzień miesiąca, RRRR-MM-01
+  plannedAmount: money("planned_amount").notNull(),
+  ...timestamps,
+}, (t) => [check("budgets_planned_positive", sql`${t.plannedAmount} > 0`)]);
+
+export const settings = pgTable("settings", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
   currency: text("currency", { enum: ["PLN", "EUR", "USD"] })
     .notNull()
     .default("PLN"),
 });
 
-// ============ RELATIONS ============
+// ============ TABELE ASOCJACYJNE ============
+
+export const transactionCategories = pgTable(
+  "transaction_categories",
+  {
+    transactionId: uuid("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.transactionId, t.categoryId] })],
+);
+
+export const budgetCategories = pgTable(
+  "budget_categories",
+  {
+    budgetId: uuid("budget_id")
+      .notNull()
+      .references(() => budgets.id, { onDelete: "cascade" }),
+    categoryId: uuid("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.budgetId, t.categoryId] })],
+);
+
+// ============ RELACJE ============
 
 export const categoriesRelations = relations(categories, ({ many }) => ({
-  transactions: many(transactions),
+  transactionCategories: many(transactionCategories),
+  budgetCategories: many(budgetCategories),
 }));
 
-export const transactionsRelations = relations(transactions, ({ one }) => ({
+export const transactionsRelations = relations(transactions, ({ many }) => ({
+  transactionCategories: many(transactionCategories),
+}));
+
+export const budgetsRelations = relations(budgets, ({ many }) => ({
+  budgetCategories: many(budgetCategories),
+}));
+
+export const transactionCategoriesRelations = relations(transactionCategories, ({ one }) => ({
+  transaction: one(transactions, {
+    fields: [transactionCategories.transactionId],
+    references: [transactions.id],
+  }),
   category: one(categories, {
-    fields: [transactions.categoryId],
+    fields: [transactionCategories.categoryId],
     references: [categories.id],
   }),
 }));
 
-// ============ TYPES ============
+export const budgetCategoriesRelations = relations(budgetCategories, ({ one }) => ({
+  budget: one(budgets, { fields: [budgetCategories.budgetId], references: [budgets.id] }),
+  category: one(categories, { fields: [budgetCategories.categoryId], references: [categories.id] }),
+}));
 
+// ============ TYPY ============
+
+export type User = typeof users.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type NewCategory = typeof categories.$inferInsert;
-
 export type Transaction = typeof transactions.$inferSelect;
 export type NewTransaction = typeof transactions.$inferInsert;
-
+export type Budget = typeof budgets.$inferSelect;
 export type Settings = typeof settings.$inferSelect;
-export type NewSettings = typeof settings.$inferInsert;

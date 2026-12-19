@@ -5,8 +5,7 @@ export type PendingTransaction = {
   amount: number;
   type: TransactionType;
   date: string;
-  categoryId: string | null;
-  categoryName: string | null;
+  categories: { id: string; name: string }[];
   description: string | null;
 };
 

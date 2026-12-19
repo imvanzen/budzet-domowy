@@ -4,9 +4,11 @@ import { getDashboardData } from "@/app/actions";
 import { DashboardContent } from "@/components/dashboard/DashboardContent";
 import { DashboardSkeleton } from "@/components/skeletons/DashboardSkeleton";
 import { getSettings } from "@/services/settings";
+import { requireUserId } from "@/lib/auth";
 
 async function Dashboard() {
-  const [dashboardData, settings] = await Promise.all([getDashboardData(), getSettings()]);
+  const userId = await requireUserId();
+  const [dashboardData, settings] = await Promise.all([getDashboardData(), getSettings(userId)]);
 
   return <DashboardContent initialData={dashboardData} currency={settings.currency} />;
 }

@@ -8,102 +8,67 @@ import {
   DEFAULT_PAGE_SIZE,
   type PaginatedResult,
   type TransactionFilters,
-  type TransactionWithCategory,
+  type TransactionInput,
+  type TransactionWithCategories,
 } from "@/services/transactions";
+import { ownsCategories } from "@/services/categories";
+import { requireUserId } from "@/lib/auth";
+import { validateTransaction } from "@/lib/validation";
 import { revalidatePath } from "next/cache";
-import type { NewTransaction } from "@/db/schema";
 import type { ActionResult } from "@/types/actions";
 
-function validateTransaction(input: {
-  amount?: number;
-  date?: Date;
-  description?: string | null;
-}): string | null {
-  if (input.amount !== undefined && input.amount <= 0) {
-    return "Kwota musi być większa od 0";
-  }
-
-  if (input.date) {
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    if (input.date > today) {
-      return "Data nie może być z przyszłości";
-    }
-  }
-
-  if (input.description && input.description.length > 500) {
-    return "Opis nie może przekraczać 500 znaków";
-  }
-
-  return null;
+function revalidateAll(id?: string) {
+  revalidatePath("/transactions");
+  if (id) revalidatePath(`/transactions/${id}/edit`);
+  revalidatePath("/budgets");
+  revalidatePath("/");
 }
 
-export async function addTransaction(
-  input: Omit<NewTransaction, "id" | "createdAt" | "updatedAt">,
-): Promise<ActionResult<{ id: string }>> {
+export async function addTransaction(input: TransactionInput): Promise<ActionResult<{ id: string }>> {
+  const userId = await requireUserId();
   try {
     const error = validateTransaction(input);
-    if (error) {
-      return { success: false, error };
+    if (error) return { success: false, error };
+    if (!(await ownsCategories(userId, input.categoryIds))) {
+      return { success: false, error: "Nieznana kategoria" };
     }
 
-    const transaction = await createTransaction(input);
-    revalidatePath("/transactions");
-    revalidatePath("/transactions/new");
-    revalidatePath(`/transactions/${transaction.id}/edit`);
-    revalidatePath("/");
-
+    const transaction = await createTransaction(userId, input);
+    revalidateAll(transaction.id);
     return { success: true, data: { id: transaction.id } };
   } catch (error) {
     console.error("Error creating transaction:", error);
-    return {
-      success: false,
-      error: "Wystąpił błąd podczas dodawania transakcji",
-    };
+    return { success: false, error: "Wystąpił błąd podczas dodawania transakcji" };
   }
 }
 
-export async function editTransaction(
-  id: string,
-  input: Partial<Omit<NewTransaction, "id" | "createdAt" | "updatedAt">>,
-): Promise<ActionResult> {
+export async function editTransaction(id: string, input: TransactionInput): Promise<ActionResult> {
+  const userId = await requireUserId();
   try {
     const error = validateTransaction(input);
-    if (error) {
-      return { success: false, error };
+    if (error) return { success: false, error };
+    if (!(await ownsCategories(userId, input.categoryIds))) {
+      return { success: false, error: "Nieznana kategoria" };
     }
 
-    await updateTransaction(id, input);
-    revalidatePath("/transactions");
-    revalidatePath("/transactions/new");
-    revalidatePath(`/transactions/${id}/edit`);
-    revalidatePath("/");
-
+    await updateTransaction(userId, id, input);
+    revalidateAll(id);
     return { success: true };
   } catch (error) {
     console.error("Error updating transaction:", error);
-    return {
-      success: false,
-      error: "Wystąpił błąd podczas edycji transakcji",
-    };
+    return { success: false, error: "Wystąpił błąd podczas edycji transakcji" };
   }
 }
 
 export async function removeTransaction(id: string): Promise<ActionResult> {
+  const userId = await requireUserId();
   try {
-    await deleteTransaction(id);
-    revalidatePath("/transactions");
-    revalidatePath("/transactions/new");
-    revalidatePath(`/transactions/${id}/edit`);
-    revalidatePath("/");
-
+    await deleteTransaction(userId, id);
+    revalidateAll(id);
     return { success: true };
   } catch (error) {
     console.error("Error deleting transaction:", error);
-    return {
-      success: false,
-      error: "Wystąpił błąd podczas usuwania transakcji",
-    };
+    return { success: false, error: "Wystąpił błąd podczas usuwania transakcji" };
   }
 }
 
@@ -111,6 +76,7 @@ export async function getFilteredTransactions(
   filters?: TransactionFilters,
   page = 1,
   pageSize = DEFAULT_PAGE_SIZE,
-): Promise<PaginatedResult<TransactionWithCategory>> {
-  return getPaginatedTransactions(filters, page, pageSize);
+): Promise<PaginatedResult<TransactionWithCategories>> {
+  const userId = await requireUserId();
+  return getPaginatedTransactions(userId, filters, page, pageSize);
 }

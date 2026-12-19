@@ -7,7 +7,6 @@ import {
   TRANSACTION_PERIOD_PRESETS,
   detectTransactionPeriodPreset,
   getCalendarRangeFromTransactionPreset,
-  getMaxSelectableDate,
   validateTransactionDateRange,
   type TransactionPeriodPreset,
 } from "@/lib/dateRange";
@@ -23,7 +22,6 @@ export function TransactionDateRangeFilter({
   dateRange,
   onDateFilterChange,
 }: TransactionDateRangeFilterProps) {
-  const maxDate = getMaxSelectableDate();
 
   const applyPreset = (nextPreset: TransactionPeriodPreset) => {
     if (nextPreset === "custom") {
@@ -53,7 +51,6 @@ export function TransactionDateRangeFilter({
       label="Zakres dat"
       value={dateRange}
       onChange={handleDateRangeChange}
-      maxValue={maxDate}
       showMonthAndYearPickers
       validate={(value) => {
         const error = validateTransactionDateRange(value);

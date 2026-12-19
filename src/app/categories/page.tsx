@@ -3,9 +3,10 @@ import { HiTag } from "react-icons/hi2";
 import { CategoriesManager } from "@/components/categories/CategoriesManager";
 import { CategoriesSkeleton } from "@/components/skeletons/CategoriesSkeleton";
 import { getCategories } from "@/services/categories";
+import { requireUserId } from "@/lib/auth";
 
 async function CategoriesContent() {
-  const categories = await getCategories();
+  const categories = await getCategories(await requireUserId());
 
   return <CategoriesManager initialCategories={categories} />;
 }

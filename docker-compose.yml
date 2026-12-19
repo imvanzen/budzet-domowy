@@ -1,0 +1,45 @@
+# Uruchomienie: docker compose up --build  →  http://localhost:3000
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: budzet
+      POSTGRES_PASSWORD: budzet
+      POSTGRES_DB: budzet_domowy
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U budzet -d budzet_domowy"]
+      interval: 2s
+      retries: 15
+
+  # Jednorazowe migracje schematu (i opcjonalnie dane przykładowe: SEED=1)
+  migrate:
+    build:
+      context: .
+      target: builder
+    command: sh -c 'node scripts/migrate.mjs && if [ "$SEED" = "1" ]; then pnpm seed; fi'
+    environment:
+      DATABASE_URL: postgres://budzet:budzet@db:5432/budzet_domowy
+      SEED: ${SEED:-0}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://budzet:budzet@db:5432/budzet_domowy
+      SESSION_SECRET: ${SESSION_SECRET:-zmien-mnie-na-dlugi-losowy-ciag-znakow}
+      APP_TIMEZONE: Europe/Warsaw
+      TZ: Europe/Warsaw
+      # Lokalnie po http — ciasteczko sesji bez flagi Secure
+      COOKIE_SECURE: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:

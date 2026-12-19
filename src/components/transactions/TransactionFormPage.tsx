@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { Card, CardBody, CardHeader } from "@heroui/card";
 import { HiPencilSquare, HiPlusCircle } from "react-icons/hi2";
 import { TransactionForm } from "./TransactionForm";
-import type { Category, Transaction } from "@/db/schema";
+import type { Category } from "@/db/schema";
+import type { TransactionWithCategories } from "@/services/transactions";
 
 type TransactionFormPageProps = {
   categories: Category[];
-  transaction?: Transaction;
+  transaction?: TransactionWithCategories;
   title: string;
 };
 

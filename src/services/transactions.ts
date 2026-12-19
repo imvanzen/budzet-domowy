@@ -1,8 +1,10 @@
 import db from "@/db";
-import { transactions, categories } from "@/db/schema";
+import { transactions, transactionCategories, categories } from "@/db/schema";
 import { desc, eq, and, gte, lte, count, or, exists, sql } from "drizzle-orm";
-import type { NewTransaction, Transaction, TransactionType } from "@/db/schema";
+import type { Transaction, TransactionType } from "@/db/schema";
+import { isPlanned, summarize, type SummaryData } from "@/lib/planning";
 
+export type { SummaryData };
 export const DEFAULT_PAGE_SIZE = 10;
 
 export type PaginatedResult<T> = {
@@ -13,49 +15,20 @@ export type PaginatedResult<T> = {
   totalPages: number;
 };
 
-export type TransactionWithCategory = Transaction & {
-  category: { name: string } | null;
+export type CategoryRef = { id: string; name: string };
+
+export type TransactionWithCategories = Transaction & {
+  categories: CategoryRef[];
+  planned: boolean;
 };
 
-export async function createTransaction(
-  input: Omit<NewTransaction, "id" | "createdAt" | "updatedAt">,
-): Promise<Transaction> {
-  const [transaction] = await db
-    .insert(transactions)
-    .values({
-      ...input,
-      updatedAt: new Date(),
-    })
-    .returning();
-
-  return transaction;
-}
-
-export async function updateTransaction(
-  id: string,
-  input: Partial<Omit<NewTransaction, "id" | "createdAt" | "updatedAt">>,
-): Promise<Transaction> {
-  const [transaction] = await db
-    .update(transactions)
-    .set({
-      ...input,
-      updatedAt: new Date(),
-    })
-    .where(eq(transactions.id, id))
-    .returning();
-
-  return transaction;
-}
-
-export async function deleteTransaction(id: string): Promise<void> {
-  await db.delete(transactions).where(eq(transactions.id, id));
-}
-
-export async function getTransaction(id: string): Promise<Transaction | undefined> {
-  return db.query.transactions.findFirst({
-    where: eq(transactions.id, id),
-  });
-}
+export type TransactionInput = {
+  amount: number;
+  type: TransactionType;
+  date: Date;
+  description: string | null;
+  categoryIds: string[];
+};
 
 export type TransactionFilters = {
   dateFrom?: Date;
@@ -65,101 +38,155 @@ export type TransactionFilters = {
   query?: string;
 };
 
+// Zapis transakcji i jej kategorii wykonywany jest w jednej transakcji bazodanowej
+export async function createTransaction(userId: string, input: TransactionInput): Promise<Transaction> {
+  return db.transaction(async (tx) => {
+    const { categoryIds, ...values } = input;
+    const [transaction] = await tx
+      .insert(transactions)
+      .values({ ...values, userId })
+      .returning();
+    const unique = [...new Set(categoryIds)];
+    if (unique.length > 0) {
+      await tx
+        .insert(transactionCategories)
+        .values(unique.map((categoryId) => ({ transactionId: transaction.id, categoryId })));
+    }
+    return transaction;
+  });
+}
+
+export async function updateTransaction(
+  userId: string,
+  id: string,
+  input: TransactionInput,
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const { categoryIds, ...values } = input;
+    const updated = await tx
+      .update(transactions)
+      .set({ ...values, updatedAt: new Date() })
+      .where(and(eq(transactions.id, id), eq(transactions.userId, userId)))
+      .returning({ id: transactions.id });
+    if (updated.length === 0) return;
+    await tx.delete(transactionCategories).where(eq(transactionCategories.transactionId, id));
+    const unique = [...new Set(categoryIds)];
+    if (unique.length > 0) {
+      await tx
+        .insert(transactionCategories)
+        .values(unique.map((categoryId) => ({ transactionId: id, categoryId })));
+    }
+  });
+}
+
+export async function deleteTransaction(userId: string, id: string): Promise<void> {
+  await db
+    .delete(transactions)
+    .where(and(eq(transactions.id, id), eq(transactions.userId, userId)));
+}
+
+const withCategories = {
+  transactionCategories: { with: { category: { columns: { id: true, name: true } } } },
+} as const;
+
+type TransactionRow = Transaction & {
+  transactionCategories: { category: CategoryRef }[];
+};
+
+function mapRow(row: TransactionRow, now = new Date()): TransactionWithCategories {
+  const { transactionCategories: links, ...transaction } = row;
+  return {
+    ...transaction,
+    categories: links.map((l) => l.category).sort((a, b) => a.name.localeCompare(b.name, "pl")),
+    planned: isPlanned(transaction.date, now),
+  };
+}
+
+export async function getTransaction(
+  userId: string,
+  id: string,
+): Promise<TransactionWithCategories | undefined> {
+  const row = await db.query.transactions.findFirst({
+    where: and(eq(transactions.id, id), eq(transactions.userId, userId)),
+    with: withCategories,
+  });
+  return row ? mapRow(row) : undefined;
+}
+
 function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-function buildTransactionConditions(filters?: TransactionFilters) {
-  const conditions = [];
-
-  if (filters?.dateFrom) {
-    conditions.push(gte(transactions.date, filters.dateFrom));
-  }
-  if (filters?.dateTo) {
-    conditions.push(lte(transactions.date, filters.dateTo));
-  }
-  if (filters?.type) {
-    conditions.push(eq(transactions.type, filters.type));
-  }
-  if (filters?.categoryId) {
-    conditions.push(eq(transactions.categoryId, filters.categoryId));
-  }
-  if (filters?.query) {
-    const trimmed = filters.query.trim();
-    if (trimmed) {
-      const pattern = `%${escapeLikePattern(trimmed)}%`;
-      conditions.push(
-        or(
-          sql`lower(${transactions.description}) like lower(${pattern})`,
-          exists(
-            db
-              .select({ one: sql`1` })
-              .from(categories)
-              .where(
-                and(
-                  eq(categories.id, transactions.categoryId),
-                  sql`lower(${categories.name}) like lower(${pattern})`,
-                ),
-              ),
-          ),
-        ),
-      );
-    }
-  }
-
-  return conditions.length > 0 ? and(...conditions) : undefined;
+// Kategorie transakcji spełniające dodatkowy warunek (podzapytanie EXISTS na tabeli asocjacyjnej)
+function hasCategoryWhere(condition: ReturnType<typeof sql>) {
+  return exists(
+    db
+      .select({ one: sql`1` })
+      .from(transactionCategories)
+      .innerJoin(categories, eq(categories.id, transactionCategories.categoryId))
+      .where(and(eq(transactionCategories.transactionId, transactions.id), condition)),
+  );
 }
 
-function mapTransactionWithCategory(
-  t: Transaction & { category: { name: string } | null },
-): TransactionWithCategory {
-  return {
-    ...t,
-    category: t.category ? { name: t.category.name } : null,
-  };
+function buildConditions(userId: string, filters?: TransactionFilters) {
+  const conditions = [eq(transactions.userId, userId)];
+
+  if (filters?.dateFrom) conditions.push(gte(transactions.date, filters.dateFrom));
+  if (filters?.dateTo) conditions.push(lte(transactions.date, filters.dateTo));
+  if (filters?.type) conditions.push(eq(transactions.type, filters.type));
+  if (filters?.categoryId) {
+    conditions.push(hasCategoryWhere(sql`${categories.id} = ${filters.categoryId}`));
+  }
+  const trimmed = filters?.query?.trim();
+  if (trimmed) {
+    const pattern = `%${escapeLikePattern(trimmed)}%`;
+    conditions.push(
+      or(
+        sql`${transactions.description} ilike ${pattern}`,
+        hasCategoryWhere(sql`${categories.name} ilike ${pattern}`),
+      )!,
+    );
+  }
+
+  return and(...conditions);
 }
 
 export async function getTransactions(
+  userId: string,
   filters?: TransactionFilters,
-): Promise<TransactionWithCategory[]> {
-  const result = await db.query.transactions.findMany({
-    where: buildTransactionConditions(filters),
-    orderBy: [desc(transactions.date)],
-    with: {
-      category: true,
-    },
+): Promise<TransactionWithCategories[]> {
+  const rows = await db.query.transactions.findMany({
+    where: buildConditions(userId, filters),
+    orderBy: [desc(transactions.date), desc(transactions.createdAt)],
+    with: withCategories,
   });
-
-  return result.map(mapTransactionWithCategory);
+  const now = new Date();
+  return rows.map((r) => mapRow(r, now));
 }
 
 export async function getPaginatedTransactions(
+  userId: string,
   filters?: TransactionFilters,
   page = 1,
   pageSize = DEFAULT_PAGE_SIZE,
-): Promise<PaginatedResult<TransactionWithCategory>> {
-  const whereClause = buildTransactionConditions(filters);
-  const safePage = Math.max(1, page);
+): Promise<PaginatedResult<TransactionWithCategories>> {
+  const where = buildConditions(userId, filters);
+  const [{ total }] = await db.select({ total: count() }).from(transactions).where(where);
 
-  const [totalResult] = await db.select({ count: count() }).from(transactions).where(whereClause);
-
-  const total = totalResult?.count ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const currentPage = Math.min(safePage, totalPages);
-  const offset = (currentPage - 1) * pageSize;
+  const currentPage = Math.min(Math.max(1, page), totalPages);
 
-  const result = await db.query.transactions.findMany({
-    where: whereClause,
-    orderBy: [desc(transactions.date)],
+  const rows = await db.query.transactions.findMany({
+    where,
+    orderBy: [desc(transactions.date), desc(transactions.createdAt)],
     limit: pageSize,
-    offset,
-    with: {
-      category: true,
-    },
+    offset: (currentPage - 1) * pageSize,
+    with: withCategories,
   });
+  const now = new Date();
 
   return {
-    items: result.map(mapTransactionWithCategory),
+    items: rows.map((r) => mapRow(r, now)),
     total,
     page: currentPage,
     pageSize,
@@ -167,28 +194,8 @@ export async function getPaginatedTransactions(
   };
 }
 
-export type SummaryData = {
-  totalIncome: number;
-  totalExpense: number;
-  balance: number;
-};
-
-export async function getSummary(filters?: TransactionFilters): Promise<SummaryData> {
-  const allTransactions = await getTransactions(filters);
-
-  const totalIncome = allTransactions
-    .filter((t) => t.type === "INCOME")
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const totalExpense = allTransactions
-    .filter((t) => t.type === "EXPENSE")
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  return {
-    totalIncome,
-    totalExpense,
-    balance: totalIncome - totalExpense,
-  };
+export async function getSummary(userId: string, filters?: TransactionFilters): Promise<SummaryData> {
+  return summarize(await getTransactions(userId, filters));
 }
 
 export type CategoryExpense = {
@@ -197,27 +204,29 @@ export type CategoryExpense = {
   total: number;
 };
 
+// Wydatki zrealizowane według kategorii; wydatek z kilkoma kategoriami wliczany jest do każdej z nich
 export async function getExpensesByCategory(
+  userId: string,
   filters?: TransactionFilters,
 ): Promise<CategoryExpense[]> {
-  const allTransactions = await getTransactions(filters);
-  const expenses = allTransactions.filter((t) => t.type === "EXPENSE");
-
-  const grouped = expenses.reduce(
-    (acc, t) => {
-      const key = t.categoryId || "null";
-      const name = t.category?.name || "Bez kategorii";
-
-      if (!acc[key]) {
-        acc[key] = { categoryId: t.categoryId, categoryName: name, total: 0 };
-      }
-      acc[key].total += t.amount;
-      return acc;
-    },
-    {} as Record<string, CategoryExpense>,
+  const expenses = (await getTransactions(userId, filters)).filter(
+    (t) => t.type === "EXPENSE" && !t.planned,
   );
-
-  return Object.values(grouped);
+  const grouped = new Map<string, CategoryExpense>();
+  for (const t of expenses) {
+    const refs = t.categories.length > 0 ? t.categories : [null];
+    for (const c of refs) {
+      const key = c?.id ?? "none";
+      const entry = grouped.get(key) ?? {
+        categoryId: c?.id ?? null,
+        categoryName: c?.name ?? "Bez kategorii",
+        total: 0,
+      };
+      entry.total += t.amount;
+      grouped.set(key, entry);
+    }
+  }
+  return [...grouped.values()];
 }
 
 export type MonthlyData = {
@@ -226,28 +235,20 @@ export type MonthlyData = {
   expense: number;
 };
 
-export async function getMonthlyComparison(filters?: TransactionFilters): Promise<MonthlyData[]> {
-  const allTransactions = await getTransactions(filters);
-
-  const grouped = allTransactions.reduce(
-    (acc, t) => {
-      const date = new Date(t.date);
-      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-
-      if (!acc[monthKey]) {
-        acc[monthKey] = { month: monthKey, income: 0, expense: 0 };
-      }
-
-      if (t.type === "INCOME") {
-        acc[monthKey].income += t.amount;
-      } else {
-        acc[monthKey].expense += t.amount;
-      }
-
-      return acc;
-    },
-    {} as Record<string, MonthlyData>,
-  );
-
-  return Object.values(grouped).sort((a, b) => a.month.localeCompare(b.month));
+export async function getMonthlyComparison(
+  userId: string,
+  filters?: TransactionFilters,
+): Promise<MonthlyData[]> {
+  const grouped = new Map<string, MonthlyData>();
+  for (const t of await getTransactions(userId, filters)) {
+    if (t.planned) continue;
+    const d = new Date(t.date);
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const entry = grouped.get(month) ?? { month, income: 0, expense: 0 };
+    if (t.type === "INCOME") entry.income += t.amount;
+    else entry.expense += t.amount;
+    grouped.set(month, entry);
+  }
+  return [...grouped.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
+

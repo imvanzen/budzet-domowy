@@ -16,18 +16,21 @@ describe("TransactionFilters", () => {
   const mockCategories: Category[] = [
     {
       id: "cat-1",
+      userId: "user-1",
       name: "Jedzenie",
       createdAt: new Date(),
       updatedAt: new Date(),
     },
     {
       id: "cat-2",
+      userId: "user-1",
       name: "Transport",
       createdAt: new Date(),
       updatedAt: new Date(),
     },
     {
       id: "cat-3",
+      userId: "user-1",
       name: "Rozrywka",
       createdAt: new Date(),
       updatedAt: new Date(),

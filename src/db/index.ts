@@ -1,12 +1,7 @@
-import "dotenv/config";
-import { drizzle } from "drizzle-orm/libsql";
-import { createClient } from "@libsql/client";
+import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "./schema";
 
-const client = createClient({
-  url: process.env.DB_FILE_NAME!,
-});
+const db = drizzle(process.env.DATABASE_URL!, { schema });
 
-const db = drizzle(client, { schema });
-
+export type Database = typeof db;
 export default db;

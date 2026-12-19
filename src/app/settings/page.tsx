@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import { HiCog6Tooth, HiPaintBrush, HiCurrencyDollar } from "react-icons/hi2";
 import { getSettings } from "@/services/settings";
+import { requireUserId } from "@/lib/auth";
 import { Card, CardBody, CardHeader } from "@heroui/card";
 import { CurrencySelector } from "@/components/settings/CurrencySelector";
 import { ThemeSelector } from "@/components/settings/ThemeSelector";
 
 async function SettingsContent() {
-  const settings = await getSettings();
+  const settings = await getSettings(await requireUserId());
 
   return (
     <div className="container mx-auto max-w-4xl space-y-6 p-6">

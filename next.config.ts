@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {};
+// "standalone" — samodzielny serwer Node.js w .next/standalone (obraz Dockera)
+const nextConfig: NextConfig = { output: "standalone" };
 
 export default nextConfig;

@@ -60,6 +60,22 @@ describe("TransactionList", () => {
       expect(screen.getByText("Brak transakcji")).toBeInTheDocument();
     });
 
+    it("should mark planned transactions and join multiple categories", () => {
+      const planned = {
+        ...mockTransactions[1],
+        id: "trans-4",
+        planned: true,
+        categories: [
+          { id: "a", name: "Jedzenie" },
+          { id: "b", name: "Restauracje" },
+        ],
+      };
+      render(<TransactionList transactions={[planned, mockTransactions[0]]} currency="PLN" />);
+
+      expect(screen.getAllByText("Zaplanowana")).toHaveLength(1);
+      expect(screen.getByText("Jedzenie, Restauracje")).toBeInTheDocument();
+    });
+
     it("should render list of transactions", () => {
       render(<TransactionList transactions={mockTransactions} currency="PLN" />);
 

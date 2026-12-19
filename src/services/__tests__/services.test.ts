@@ -4,9 +4,8 @@ import { resetTestDb, createTestUser } from "@/__tests__/db/test-db";
 
 vi.mock("@/db", async () => ({ default: (await import("@/__tests__/db/test-db")).testDb }));
 
-const { createCategory, getCategories, deleteCategory, ownsCategories } = await import(
-  "@/services/categories"
-);
+const { createCategory, getCategories, deleteCategory, ownsCategories } =
+  await import("@/services/categories");
 const {
   createTransaction,
   updateTransaction,

@@ -24,7 +24,9 @@ function revalidateAll(id?: string) {
   revalidatePath("/");
 }
 
-export async function addTransaction(input: TransactionInput): Promise<ActionResult<{ id: string }>> {
+export async function addTransaction(
+  input: TransactionInput,
+): Promise<ActionResult<{ id: string }>> {
   const userId = await requireUserId();
   try {
     const error = validateTransaction(input);

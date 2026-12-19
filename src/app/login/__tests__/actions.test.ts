@@ -23,7 +23,9 @@ beforeEach(() => vi.clearAllMocks());
 describe("login", () => {
   it("zwraca ten sam komunikat dla błędnego hasła i nieistniejącego konta", async () => {
     vi.mocked(usersService.verifyUser).mockResolvedValue(null);
-    expect(await login({}, form("a@b.pl", "zle"))).toEqual({ error: "Nieprawidłowy e-mail lub hasło" });
+    expect(await login({}, form("a@b.pl", "zle"))).toEqual({
+      error: "Nieprawidłowy e-mail lub hasło",
+    });
     expect(auth.startSession).not.toHaveBeenCalled();
   });
 

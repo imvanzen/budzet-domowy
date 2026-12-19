@@ -58,7 +58,14 @@ export function BudgetForm({ categories }: { categories: Category[] }) {
         selectionMode="multiple"
         placeholder="Wybierz kategorie"
         selectedKeys={categoryIds}
-        onSelectionChange={(keys) => setCategoryIds(selectionToIds(keys, categories.map((c) => c.id)))}
+        onSelectionChange={(keys) =>
+          setCategoryIds(
+            selectionToIds(
+              keys,
+              categories.map((c) => c.id),
+            ),
+          )
+        }
       >
         {categories.map((c) => (
           <SelectItem key={c.id}>{c.name}</SelectItem>

@@ -35,7 +35,10 @@ type BudgetRow = {
 
 // Wykorzystanie budżetów: wydatki z kategorii budżetu w jego miesiącu, osobno zrealizowane
 // i zaplanowane; transakcja z kilkoma kategoriami budżetu liczona jest jeden raz (DISTINCT)
-export async function getBudgets(userId: string, now: Date = new Date()): Promise<BudgetWithUsage[]> {
+export async function getBudgets(
+  userId: string,
+  now: Date = new Date(),
+): Promise<BudgetWithUsage[]> {
   const endOfToday = endOfDay(now).toISOString();
   const result = await db.execute<BudgetRow>(sql`
     SELECT b.id, b.name, to_char(b.month, 'YYYY-MM-DD') AS month, b.planned_amount,
@@ -87,7 +90,9 @@ export async function createBudget(userId: string, input: BudgetInput): Promise<
       .returning({ id: budgets.id });
     await tx
       .insert(budgetCategories)
-      .values([...new Set(input.categoryIds)].map((categoryId) => ({ budgetId: budget.id, categoryId })));
+      .values(
+        [...new Set(input.categoryIds)].map((categoryId) => ({ budgetId: budget.id, categoryId })),
+      );
     return budget.id;
   });
 }

@@ -39,7 +39,10 @@ export type TransactionFilters = {
 };
 
 // Zapis transakcji i jej kategorii wykonywany jest w jednej transakcji bazodanowej
-export async function createTransaction(userId: string, input: TransactionInput): Promise<Transaction> {
+export async function createTransaction(
+  userId: string,
+  input: TransactionInput,
+): Promise<Transaction> {
   return db.transaction(async (tx) => {
     const { categoryIds, ...values } = input;
     const [transaction] = await tx
@@ -194,7 +197,10 @@ export async function getPaginatedTransactions(
   };
 }
 
-export async function getSummary(userId: string, filters?: TransactionFilters): Promise<SummaryData> {
+export async function getSummary(
+  userId: string,
+  filters?: TransactionFilters,
+): Promise<SummaryData> {
   return summarize(await getTransactions(userId, filters));
 }
 
@@ -251,4 +257,3 @@ export async function getMonthlyComparison(
   }
   return [...grouped.values()].sort((a, b) => a.month.localeCompare(b.month));
 }
-

@@ -40,13 +40,27 @@ describe("summarize", () => {
 
 describe("budgetUsage", () => {
   it("uwzględnia wydatki zaplanowane i wykrywa przekroczenie", () => {
-    expect(budgetUsage(1000, 600, 300)).toEqual({ usedPercent: 60, forecastPercent: 90, exceeded: false });
-    expect(budgetUsage(1000, 600, 500)).toEqual({ usedPercent: 60, forecastPercent: 110, exceeded: true });
+    expect(budgetUsage(1000, 600, 300)).toEqual({
+      usedPercent: 60,
+      forecastPercent: 90,
+      exceeded: false,
+    });
+    expect(budgetUsage(1000, 600, 500)).toEqual({
+      usedPercent: 60,
+      forecastPercent: 110,
+      exceeded: true,
+    });
   });
 });
 
 describe("validateTransaction", () => {
-  const valid = { type: "EXPENSE" as const, amount: 10, date: NOW, description: null, categoryIds: ["a"] };
+  const valid = {
+    type: "EXPENSE" as const,
+    amount: 10,
+    date: NOW,
+    description: null,
+    categoryIds: ["a"],
+  };
   it("akceptuje poprawne dane, także z datą przyszłą", () => {
     expect(validateTransaction(valid)).toBeNull();
     expect(validateTransaction({ ...valid, date: new Date(2030, 0, 1) })).toBeNull();

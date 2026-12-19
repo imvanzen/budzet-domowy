@@ -17,9 +17,6 @@ export async function resetTestDb() {
 }
 
 export async function createTestUser(email = "jan@example.pl") {
-  const [user] = await testDb
-    .insert(schema.users)
-    .values({ email, passwordHash: "x" })
-    .returning();
+  const [user] = await testDb.insert(schema.users).values({ email, passwordHash: "x" }).returning();
   return user;
 }

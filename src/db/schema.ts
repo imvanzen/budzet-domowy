@@ -76,16 +76,20 @@ export const transactions = pgTable(
   ],
 );
 
-export const budgets = pgTable("budgets", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  userId: uuid("user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  month: date("month", { mode: "string" }).notNull(), // pierwszy dzień miesiąca, RRRR-MM-01
-  plannedAmount: money("planned_amount").notNull(),
-  ...timestamps,
-}, (t) => [check("budgets_planned_positive", sql`${t.plannedAmount} > 0`)]);
+export const budgets = pgTable(
+  "budgets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    month: date("month", { mode: "string" }).notNull(), // pierwszy dzień miesiąca, RRRR-MM-01
+    plannedAmount: money("planned_amount").notNull(),
+    ...timestamps,
+  },
+  (t) => [check("budgets_planned_positive", sql`${t.plannedAmount} > 0`)],
+);
 
 export const settings = pgTable("settings", {
   userId: uuid("user_id")

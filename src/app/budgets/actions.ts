@@ -10,7 +10,8 @@ export async function addBudget(input: BudgetInput): Promise<ActionResult<{ id: 
   const userId = await requireUserId();
   if (!input.name?.trim()) return { success: false, error: "Nazwa budżetu jest wymagana" };
   if (!/^\d{4}-\d{2}$/.test(input.month ?? "")) return { success: false, error: "Wybierz miesiąc" };
-  if (!(input.plannedAmount > 0)) return { success: false, error: "Kwota planu musi być większa od 0" };
+  if (!(input.plannedAmount > 0))
+    return { success: false, error: "Kwota planu musi być większa od 0" };
   if (!input.categoryIds?.length) {
     return { success: false, error: "Wybierz co najmniej jedną kategorię" };
   }

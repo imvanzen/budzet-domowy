@@ -9,7 +9,10 @@ export type AuthState = { error?: string };
 const EMAIL_RE = /^\S+@\S+\.\S+$/;
 
 export async function login(_: AuthState, form: FormData): Promise<AuthState> {
-  const user = await verifyUser(String(form.get("email") ?? ""), String(form.get("password") ?? ""));
+  const user = await verifyUser(
+    String(form.get("email") ?? ""),
+    String(form.get("password") ?? ""),
+  );
   // Ten sam komunikat dla nieistniejącego konta i błędnego hasła
   if (!user) return { error: "Nieprawidłowy e-mail lub hasło" };
   await startSession(user.id);
@@ -25,7 +28,9 @@ export async function register(_: AuthState, form: FormData): Promise<AuthState>
     const user = await createUser(email, password);
     await startSession(user.id);
   } catch (e) {
-    const code = (e as { code?: string; cause?: { code?: string } }).code ?? (e as { cause?: { code?: string } }).cause?.code;
+    const code =
+      (e as { code?: string; cause?: { code?: string } }).code ??
+      (e as { cause?: { code?: string } }).cause?.code;
     if (code === "23505") return { error: "Konto o tym adresie już istnieje" };
     throw e;
   }

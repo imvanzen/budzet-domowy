@@ -32,7 +32,8 @@ export async function addCategory(input: { name: string }): Promise<ActionResult
     revalidateAll();
     return { success: true, data: { id: category.id } };
   } catch (e) {
-    if (isUniqueViolation(e)) return { success: false, error: "Kategoria o tej nazwie już istnieje" };
+    if (isUniqueViolation(e))
+      return { success: false, error: "Kategoria o tej nazwie już istnieje" };
     console.error("Error creating category:", e);
     return { success: false, error: "Wystąpił błąd podczas dodawania kategorii" };
   }
@@ -47,7 +48,8 @@ export async function editCategory(id: string, input: { name: string }): Promise
     revalidateAll();
     return { success: true };
   } catch (e) {
-    if (isUniqueViolation(e)) return { success: false, error: "Kategoria o tej nazwie już istnieje" };
+    if (isUniqueViolation(e))
+      return { success: false, error: "Kategoria o tej nazwie już istnieje" };
     console.error("Error updating category:", e);
     return { success: false, error: "Wystąpił błąd podczas edycji kategorii" };
   }

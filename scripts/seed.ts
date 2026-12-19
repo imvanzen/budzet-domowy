@@ -6,10 +6,18 @@ import { eq } from "drizzle-orm";
 import * as schema from "../src/db/schema";
 
 const db = drizzle(process.env.DATABASE_URL!, { schema });
-const { users, categories, transactions, transactionCategories, budgets, budgetCategories } = schema;
+const { users, categories, transactions, transactionCategories, budgets, budgetCategories } =
+  schema;
 
 const EMAIL = "demo@budzet.local";
-const CATEGORY_NAMES = ["Wynagrodzenie", "Mieszkanie", "Jedzenie", "Restauracje", "Transport", "Rozrywka"];
+const CATEGORY_NAMES = [
+  "Wynagrodzenie",
+  "Mieszkanie",
+  "Jedzenie",
+  "Restauracje",
+  "Transport",
+  "Rozrywka",
+];
 
 // Dzień bieżącego miesiąca przesunięty o `monthOffset` miesięcy, godz. 12:00
 function day(monthOffset: number, dayOfMonth: number): Date {
@@ -17,7 +25,13 @@ function day(monthOffset: number, dayOfMonth: number): Date {
   return new Date(now.getFullYear(), now.getMonth() + monthOffset, dayOfMonth, 12);
 }
 
-type Draft = [type: "INCOME" | "EXPENSE", amount: number, date: Date, description: string, cats: string[]];
+type Draft = [
+  type: "INCOME" | "EXPENSE",
+  amount: number,
+  date: Date,
+  description: string,
+  cats: string[],
+];
 
 function monthTransactions(offset: number): Draft[] {
   return [
@@ -74,7 +88,9 @@ async function main() {
       .insert(budgets)
       .values({ userId: user.id, name, month: `${month}-01`, plannedAmount })
       .returning();
-    await db.insert(budgetCategories).values(names.map((n) => ({ budgetId: b.id, categoryId: id(n) })));
+    await db
+      .insert(budgetCategories)
+      .values(names.map((n) => ({ budgetId: b.id, categoryId: id(n) })));
   }
 
   console.log(`Utworzono konto ${EMAIL} (hasło: demo1234) i ${drafts.length} transakcji`);

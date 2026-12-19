@@ -9,6 +9,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/__tests__/setup.ts"],
     exclude: ["**/node_modules/**", "**/.next/**"],
+    // Zimny start PGlite z migracjami w pierwszym beforeEach trwa przy równoległych plikach >10 s
+    hookTimeout: 30_000,
   },
   resolve: {
     alias: {

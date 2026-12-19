@@ -1,4 +1,5 @@
-# Uruchomienie: docker compose up --build  →  http://localhost:3000
+# Uruchomienie: docker compose up --build  →  http://localhost:18100
+# Port 18100 z puli 18100–18199 dla aplikacji udostępnianych na zewnątrz (3000 zostaje dla `pnpm dev`)
 services:
   db:
     image: postgres:17-alpine
@@ -29,14 +30,17 @@ services:
   app:
     build: .
     ports:
-      - "3000:3000"
+      # Tylko 127.0.0.1: port nie jest widoczny w LAN ani w tailnecie.
+      # Na zewnątrz aplikację wystawia wyłącznie Tailscale Serve (HTTPS → 127.0.0.1:18100).
+      # Wewnątrz kontenera serwer Next.js nasłuchuje na 3000.
+      - "127.0.0.1:${APP_PORT:-18100}:3000"
     environment:
       DATABASE_URL: postgres://budzet:budzet@db:5432/budzet_domowy
       SESSION_SECRET: ${SESSION_SECRET:-zmien-mnie-na-dlugi-losowy-ciag-znakow}
       APP_TIMEZONE: Europe/Warsaw
       TZ: Europe/Warsaw
-      # Ciasteczko sesji z flagą Secure: dostęp po HTTPS (Tailscale Serve) lub http://localhost.
-      # Po zwykłym http (np. http://<ip>:3000) logowanie nie zadziała — wtedy ustaw "false".
+      # Ciasteczko sesji z flagą Secure: dostęp po HTTPS (Tailscale Serve) lub http://localhost:18100.
+      # Po zwykłym http (np. http://<ip>:18100) logowanie nie zadziała — wtedy ustaw "false".
       COOKIE_SECURE: "true"
     depends_on:
       migrate:

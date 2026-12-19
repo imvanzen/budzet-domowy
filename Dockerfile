@@ -11,6 +11,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 
 # 2. Obraz uruchomieniowy: sam serwer Next.js bez narzędzi deweloperskich
+# Port 3000 jest wewnętrzny; na hoście docker-compose mapuje go na 127.0.0.1:18100
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0

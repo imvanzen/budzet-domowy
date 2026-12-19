@@ -1,19 +1,8 @@
 "use client";
 
-import { Card, CardBody, CardHeader } from "@heroui/card";
-import { HiChartBar } from "react-icons/hi2";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
-import { formatCurrency } from "@/lib/format";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { Currency } from "@/db/schema";
+import { formatCurrency } from "@/lib/format";
 import type { MonthlyData } from "@/services/transactions";
 
 type IncomeExpenseBarChartProps = {
@@ -21,65 +10,77 @@ type IncomeExpenseBarChartProps = {
   currency: Currency;
 };
 
+const monthLabel = (month: string) =>
+  new Intl.DateTimeFormat("pl-PL", { month: "short", year: "2-digit" }).format(
+    new Date(`${month}-01T12:00:00`),
+  );
+
+const compact = new Intl.NumberFormat("pl-PL", { notation: "compact" });
+
 export function IncomeExpenseBarChart({ data, currency }: IncomeExpenseBarChartProps) {
   if (data.length === 0) {
-    return (
-      <Card>
-        <CardHeader className="flex items-center gap-2">
-          <HiChartBar className="text-xl text-primary" aria-hidden />
-          <h3 className="text-lg font-semibold">Wpływy i Wydatki</h3>
-        </CardHeader>
-        <CardBody>
-          <div className="flex h-80 flex-col items-center justify-center gap-2">
-            <HiChartBar className="text-4xl text-default-300" aria-hidden />
-            <p className="text-center text-default-500">Brak danych do wyświetlenia</p>
-          </div>
-        </CardBody>
-      </Card>
-    );
+    return <p className="text-sm text-default-400">Brak transakcji w tym okresie.</p>;
   }
 
-  const chartData = data.map((item) => ({
-    month: item.month,
-    Wpływy: item.income,
-    Wydatki: item.expense,
-  }));
-
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="rounded-lg border border-default-200 bg-background p-3 shadow-lg">
-          <p className="mb-2 font-semibold">{payload[0].payload.month}</p>
-          {payload.map((item: any, index: number) => (
-            <p key={index} className="text-sm" style={{ color: item.color }}>
-              {item.name}: {formatCurrency(item.value, currency)}
-            </p>
-          ))}
-        </div>
-      );
-    }
-    return null;
-  };
-
   return (
-    <Card>
-      <CardHeader className="flex items-center gap-2">
-        <HiChartBar className="text-xl text-primary" aria-hidden />
-        <h3 className="text-lg font-semibold">Wpływy i Wydatki</h3>
-      </CardHeader>
-      <CardBody>
-        <ResponsiveContainer width="100%" height={320}>
-          <BarChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="month" />
-            <YAxis width={96} tickFormatter={(value) => formatCurrency(value, currency)} />
-            <Tooltip content={<CustomTooltip />} />
-            <Legend />
-            <Bar dataKey="Wpływy" fill="#10b981" />
-            <Bar dataKey="Wydatki" fill="#ef4444" />
-          </BarChart>
-        </ResponsiveContainer>
-      </CardBody>
-    </Card>
+    <div className="space-y-3">
+      <div className="flex gap-4 text-xs text-default-500">
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-success" />
+          Wpływy
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-default-300" />
+          Wydatki
+        </span>
+      </div>
+      <ResponsiveContainer width="100%" height={240} className="text-default-400">
+        <BarChart data={data} barGap={4} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
+          <CartesianGrid vertical={false} stroke="currentColor" strokeOpacity={0.15} />
+          <XAxis
+            dataKey="month"
+            tickFormatter={monthLabel}
+            axisLine={false}
+            tickLine={false}
+            tick={{ fill: "currentColor", fontSize: 12 }}
+          />
+          <YAxis
+            width={48}
+            tickFormatter={(value) => compact.format(value)}
+            axisLine={false}
+            tickLine={false}
+            tick={{ fill: "currentColor", fontSize: 12 }}
+          />
+          <Tooltip
+            cursor={{ fill: "currentColor", fillOpacity: 0.06 }}
+            content={({ active, payload, label }) =>
+              active && payload?.length ? (
+                <div className="rounded-lg bg-content1 px-3 py-2 text-sm text-foreground shadow-large">
+                  <p className="mb-1 text-default-500">{monthLabel(String(label))}</p>
+                  <p>Wpływy {formatCurrency(Number(payload[0].value), currency)}</p>
+                  <p>Wydatki {formatCurrency(Number(payload[1]?.value ?? 0), currency)}</p>
+                </div>
+              ) : null
+            }
+          />
+          <Bar
+            dataKey="income"
+            name="Wpływy"
+            fill="currentColor"
+            className="text-success"
+            radius={3}
+            maxBarSize={24}
+          />
+          <Bar
+            dataKey="expense"
+            name="Wydatki"
+            fill="currentColor"
+            className="text-default-300"
+            radius={3}
+            maxBarSize={24}
+          />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

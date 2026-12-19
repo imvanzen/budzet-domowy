@@ -22,7 +22,6 @@ export function TransactionDateRangeFilter({
   dateRange,
   onDateFilterChange,
 }: TransactionDateRangeFilterProps) {
-
   const applyPreset = (nextPreset: TransactionPeriodPreset) => {
     if (nextPreset === "custom") {
       onDateFilterChange("custom", dateRange);
@@ -48,6 +47,8 @@ export function TransactionDateRangeFilter({
 
   return (
     <DateRangePicker
+      className="col-span-2 lg:col-span-1"
+      size="sm"
       label="Zakres dat"
       value={dateRange}
       onChange={handleDateRangeChange}
@@ -65,7 +66,7 @@ export function TransactionDateRangeFilter({
       }}
       classNames={{
         popoverContent: "inline-flex max-w-none flex-row items-stretch p-0",
-        calendarContent: "border-l border-default-200",
+        calendarContent: "border-l border-divider",
       }}
       CalendarTopContent={
         <div className="flex w-44 shrink-0 flex-col gap-0.5 p-2">
@@ -75,8 +76,8 @@ export function TransactionDateRangeFilter({
               type="button"
               className={`rounded-md px-3 py-2 text-left text-sm transition-colors ${
                 preset === item.value
-                  ? "bg-primary-100 font-medium text-primary"
-                  : "text-default-600 hover:bg-default-100"
+                  ? "bg-default-100 text-foreground"
+                  : "text-default-500 hover:bg-default-100"
               }`}
               onClick={() => applyPreset(item.value)}
             >

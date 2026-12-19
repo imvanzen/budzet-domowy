@@ -1,84 +1,72 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardBody } from "@heroui/card";
-import { Chip } from "@heroui/chip";
-import { Button } from "@heroui/button";
-import { HiTrash } from "react-icons/hi2";
 import { removeBudget } from "@/app/budgets/actions";
-import { formatCurrency } from "@/lib/format";
-import type { BudgetWithUsage } from "@/services/budgets";
+import { ConfirmModal } from "@/components/shared/ConfirmModal";
+import { RowActions } from "@/components/shared/RowActions";
 import type { Currency } from "@/db/schema";
+import type { BudgetWithUsage } from "@/services/budgets";
+import { BudgetMeter } from "./BudgetMeter";
 
 const monthLabel = (month: string) =>
-  new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" }).format(new Date(`${month}T12:00:00`));
+  new Intl.DateTimeFormat("pl-PL", { month: "long", year: "numeric" }).format(
+    new Date(`${month}T12:00:00`),
+  );
 
-export function BudgetList({ budgets, currency }: { budgets: BudgetWithUsage[]; currency: Currency }) {
+export function BudgetList({
+  budgets,
+  currency,
+}: {
+  budgets: BudgetWithUsage[];
+  currency: Currency;
+}) {
   const router = useRouter();
   const [, startTransition] = useTransition();
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   if (budgets.length === 0) {
-    return <p className="text-default-500">Nie zdefiniowano jeszcze żadnego budżetu.</p>;
+    return <p className="text-sm text-default-400">Nie zdefiniowano jeszcze żadnego budżetu.</p>;
   }
 
+  const months = Map.groupBy(budgets, (budget) => budget.month);
+
+  const handleDelete = () => {
+    if (!deleteId) return;
+    startTransition(async () => {
+      await removeBudget(deleteId);
+      setDeleteId(null);
+      router.refresh();
+    });
+  };
+
   return (
-    <div className="space-y-3">
-      {budgets.map((b) => {
-        const used = Math.min(b.usedPercent, 100);
-        const forecast = Math.max(0, Math.min(b.forecastPercent, 100) - used);
-        return (
-          <Card key={b.id} shadow="sm" data-testid="budget-card">
-            <CardBody className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-lg font-semibold">{b.name}</p>
-                  <p className="text-sm text-default-500">
-                    {monthLabel(b.month)} · {b.categories.map((c) => c.name).join(", ")}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {b.exceeded && (
-                    <Chip color="danger" variant="flat" size="sm">
-                      Prognoza przekracza plan
-                    </Chip>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="light"
-                    color="danger"
-                    startContent={<HiTrash aria-hidden />}
-                    onPress={() =>
-                      startTransition(async () => {
-                        await removeBudget(b.id);
-                        router.refresh();
-                      })
-                    }
-                  >
-                    Usuń
-                  </Button>
-                </div>
-              </div>
-              <div
-                className="flex h-3 overflow-hidden rounded-full bg-default-200"
-                role="img"
-                aria-label={`Wykorzystano ${b.usedPercent}%, prognoza ${b.forecastPercent}%`}
-              >
-                <span className={b.exceeded ? "bg-danger" : "bg-primary"} style={{ width: `${used}%` }} />
-                <span
-                  className={b.exceeded ? "bg-danger-200" : "bg-primary-200"}
-                  style={{ width: `${forecast}%` }}
-                />
-              </div>
-              <p className="text-sm">
-                Wydano {formatCurrency(b.spent, currency)} z {formatCurrency(b.plannedAmount, currency)} (
-                {b.usedPercent}%), zaplanowano {formatCurrency(b.scheduled, currency)}, prognoza{" "}
-                {b.forecastPercent}%
-              </p>
-            </CardBody>
-          </Card>
-        );
-      })}
+    <div className="space-y-10">
+      {[...months].map(([month, items]) => (
+        <section key={month}>
+          <h2 className="text-sm text-default-500 first-letter:uppercase">{monthLabel(month)}</h2>
+          <div className="divide-y divide-divider">
+            {items.map((budget) => (
+              <BudgetMeter
+                key={budget.id}
+                budget={budget}
+                currency={currency}
+                actions={<RowActions onDelete={() => setDeleteId(budget.id)} />}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+
+      <ConfirmModal
+        isOpen={deleteId !== null}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDelete}
+        title="Usuń budżet"
+        message="Czy na pewno chcesz usunąć ten budżet? Transakcje pozostaną bez zmian."
+        confirmText="Usuń"
+        isDanger
+      />
     </div>
   );
 }

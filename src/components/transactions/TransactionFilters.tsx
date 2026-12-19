@@ -4,7 +4,7 @@ import { Input } from "@heroui/input";
 import { Select, SelectItem } from "@heroui/select";
 import type { DateValue } from "@internationalized/date";
 import type { RangeValue } from "@react-types/shared";
-import { HiArrowTrendingDown, HiArrowTrendingUp, HiMagnifyingGlass } from "react-icons/hi2";
+import { HiMagnifyingGlass } from "react-icons/hi2";
 import type { Category, TransactionType } from "@/db/schema";
 import { transactionType } from "@/db/schema";
 import type { TransactionPeriodPreset } from "@/lib/dateRange";
@@ -36,10 +36,12 @@ export function TransactionFilters({
   onSearchChange,
 }: TransactionFiltersProps) {
   return (
-    <div className="space-y-4">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Input
+        className="col-span-2 lg:col-span-1"
+        size="sm"
         label="Szukaj"
-        placeholder="Wyszukaj w nazwie lub opisie..."
+        placeholder="Opis lub kategoria"
         value={searchPhrase}
         onValueChange={onSearchChange}
         aria-label="Szukaj"
@@ -48,51 +50,41 @@ export function TransactionFilters({
         startContent={<HiMagnifyingGlass className="text-default-400" aria-hidden />}
       />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <Select
-          label="Typ transakcji"
-          selectedKeys={selectedType ? [selectedType] : []}
-          onSelectionChange={(keys) => {
-            const selected = Array.from(keys)[0] as string;
-            onTypeChange((selected || "ALL") as TransactionType | "ALL");
-          }}
-          placeholder="Wszystkie"
-        >
-          <SelectItem key="ALL">Wszystkie</SelectItem>
-          <SelectItem
-            key={transactionType.INCOME}
-            startContent={<HiArrowTrendingUp className="text-success" aria-hidden />}
-          >
-            Przychód
-          </SelectItem>
-          <SelectItem
-            key={transactionType.EXPENSE}
-            startContent={<HiArrowTrendingDown className="text-danger" aria-hidden />}
-          >
-            Wydatek
-          </SelectItem>
-        </Select>
+      <Select
+        size="sm"
+        label="Typ transakcji"
+        selectedKeys={selectedType ? [selectedType] : []}
+        onSelectionChange={(keys) => {
+          const selected = Array.from(keys)[0] as string;
+          onTypeChange((selected || "ALL") as TransactionType | "ALL");
+        }}
+        placeholder="Wszystkie"
+      >
+        <SelectItem key="ALL">Wszystkie</SelectItem>
+        <SelectItem key={transactionType.INCOME}>Przychód</SelectItem>
+        <SelectItem key={transactionType.EXPENSE}>Wydatek</SelectItem>
+      </Select>
 
-        <Select
-          label="Kategoria"
-          selectedKeys={selectedCategoryId ? [selectedCategoryId] : []}
-          onSelectionChange={(keys) => {
-            const selected = Array.from(keys)[0] as string;
-            onCategoryChange((selected || "ALL") as string | "ALL");
-          }}
-          placeholder="Wszystkie"
-        >
-          {[{ id: "ALL", name: "Wszystkie" }, ...categories].map((item) => (
-            <SelectItem key={item.id}>{item.name}</SelectItem>
-          ))}
-        </Select>
+      <Select
+        size="sm"
+        label="Kategoria"
+        selectedKeys={selectedCategoryId ? [selectedCategoryId] : []}
+        onSelectionChange={(keys) => {
+          const selected = Array.from(keys)[0] as string;
+          onCategoryChange((selected || "ALL") as string | "ALL");
+        }}
+        placeholder="Wszystkie"
+      >
+        {[{ id: "ALL", name: "Wszystkie" }, ...categories].map((item) => (
+          <SelectItem key={item.id}>{item.name}</SelectItem>
+        ))}
+      </Select>
 
-        <TransactionDateRangeFilter
-          preset={datePreset}
-          dateRange={dateRange}
-          onDateFilterChange={onDateFilterChange}
-        />
-      </div>
+      <TransactionDateRangeFilter
+        preset={datePreset}
+        dateRange={dateRange}
+        onDateFilterChange={onDateFilterChange}
+      />
     </div>
   );
 }

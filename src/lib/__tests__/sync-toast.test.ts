@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { showSyncToast, showSuccessToast } from "../sync-toast";
+import { showSyncToast } from "../sync-toast";
 
 const mockAddToast = vi.fn();
 const mockCloseToast = vi.fn();
@@ -58,17 +58,6 @@ describe("sync-toast", () => {
         title: "Failed",
         color: "danger",
         description: "DB error",
-      }),
-    );
-  });
-
-  it("should show success toast", () => {
-    showSuccessToast("Saved");
-
-    expect(mockAddToast).toHaveBeenCalledWith(
-      expect.objectContaining({
-        title: "Saved",
-        color: "success",
       }),
     );
   });

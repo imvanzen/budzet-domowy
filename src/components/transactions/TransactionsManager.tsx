@@ -1,14 +1,11 @@
 "use client";
 
-import { Button } from "@heroui/button";
-import { Card, CardBody, CardHeader } from "@heroui/card";
-import { Link } from "@heroui/link";
-import { Chip, Pagination } from "@heroui/react";
+import { Pagination, button } from "@heroui/react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { HiClipboardDocumentList, HiPlus } from "react-icons/hi2";
 import { addTransaction, getFilteredTransactions } from "@/app/transactions/actions";
-import { TransactionListSkeleton } from "@/components/skeletons/TransactionListSkeleton";
+import { Page } from "@/components/layout/Page";
 import type { Category, Currency } from "@/db/schema";
 import { useTransactionFiltersUrl } from "@/hooks/use-transaction-filters-url";
 import { consumePendingTransaction } from "@/lib/pending-transaction";
@@ -150,62 +147,49 @@ export function TransactionsManager({
   }, [selectedType, selectedCategoryId, dateRange, debouncedSearchPhrase, page]);
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex w-full items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <HiClipboardDocumentList className="text-xl text-primary" aria-hidden />
-            <h2 className="text-xl font-semibold">Lista transakcji</h2>
-            <Chip color="primary" size="sm" variant="solid">
-              {data.total}
-            </Chip>
-          </div>
-          <Link href="/transactions/new">
-            <Button color="primary" startContent={<HiPlus aria-hidden />}>
-              Dodaj transakcję
-            </Button>
-          </Link>
+    <Page
+      title="Transakcje"
+      meta={data.total}
+      action={
+        <Link href="/transactions/new" className={button({ color: "primary", size: "sm" })}>
+          Dodaj transakcję
+        </Link>
+      }
+    >
+      <div className="space-y-6">
+        <TransactionFilters
+          categories={categories}
+          selectedType={selectedType}
+          selectedCategoryId={selectedCategoryId}
+          datePreset={datePreset}
+          dateRange={dateRange}
+          searchPhrase={searchInput}
+          onTypeChange={setType}
+          onCategoryChange={setCategoryId}
+          onDateFilterChange={setDateFilter}
+          onSearchChange={setSearchInput}
+        />
+
+        <div
+          className={`transition-opacity ${isPending ? "opacity-50" : ""}`}
+          aria-busy={isPending}
+        >
+          <TransactionList transactions={data.items} currency={currency} pendingIds={pendingIds} />
         </div>
-      </CardHeader>
-      <CardBody>
-        <div className="space-y-4">
-          <TransactionFilters
-            categories={categories}
-            selectedType={selectedType}
-            selectedCategoryId={selectedCategoryId}
-            datePreset={datePreset}
-            dateRange={dateRange}
-            searchPhrase={searchInput}
-            onTypeChange={setType}
-            onCategoryChange={setCategoryId}
-            onDateFilterChange={setDateFilter}
-            onSearchChange={setSearchInput}
+
+        {data.totalPages > 1 && (
+          <Pagination
+            className="flex justify-center"
+            total={data.totalPages}
+            page={page}
+            onChange={setPage}
+            showControls
+            variant="light"
+            size="sm"
+            aria-label="Paginacja transakcji"
           />
-
-          {isPending ? (
-            <TransactionListSkeleton rows={data.items.length || 5} />
-          ) : (
-            <TransactionList
-              transactions={data.items}
-              currency={currency}
-              pendingIds={pendingIds}
-            />
-          )}
-
-          {data.totalPages > 1 && (
-            <div className="flex justify-center pt-2">
-              <Pagination
-                total={data.totalPages}
-                page={page}
-                onChange={setPage}
-                showControls
-                color="primary"
-                aria-label="Paginacja transakcji"
-              />
-            </div>
-          )}
-        </div>
-      </CardBody>
-    </Card>
+        )}
+      </div>
+    </Page>
   );
 }

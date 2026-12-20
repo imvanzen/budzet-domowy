@@ -18,7 +18,8 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: budzet
-      POSTGRES_PASSWORD: budzet
+      # Hasło z .env; na istniejącym wolumenie zmiana wymaga ALTER USER (README)
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ustaw POSTGRES_PASSWORD w pliku .env}
       POSTGRES_DB: budzet_domowy
     # Ustawienia dla małej bazy i kilku połączeń (domyślne zakładają serwer z dużą ilością RAM)
     command:
@@ -66,7 +67,7 @@ services:
       target: builder
     command: sh -c 'node scripts/migrate.mjs && if [ "$SEED" = "1" ]; then pnpm seed; fi'
     environment:
-      DATABASE_URL: postgres://budzet:budzet@db:5432/budzet_domowy
+      DATABASE_URL: postgres://budzet:${POSTGRES_PASSWORD}@db:5432/budzet_domowy
       SEED: ${SEED:-0}
     depends_on:
       db:
@@ -85,7 +86,7 @@ services:
       # Wewnątrz kontenera serwer Next.js nasłuchuje na 3000.
       - "127.0.0.1:${APP_PORT:-18100}:3000"
     environment:
-      DATABASE_URL: postgres://budzet:budzet@db:5432/budzet_domowy
+      DATABASE_URL: postgres://budzet:${POSTGRES_PASSWORD}@db:5432/budzet_domowy
       DB_POOL_MAX: "5"
       SESSION_SECRET: ${SESSION_SECRET:?Ustaw SESSION_SECRET w pliku .env}
       APP_TIMEZONE: Europe/Warsaw

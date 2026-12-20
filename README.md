@@ -59,11 +59,12 @@ Aplikacja: [http://localhost:18100](http://localhost:18100), w tailnecie `https:
 
 `docker compose` czyta zmienne z pliku `.env` (nie trafia do repozytorium):
 
-| Zmienna          | Opis                                                                        |
-| ---------------- | --------------------------------------------------------------------------- |
-| `SESSION_SECRET` | Wymagana. Długi losowy ciąg do podpisu ciasteczek sesji                     |
-| `TS_AUTHKEY`     | Klucz Tailscale do pierwszego logowania kontenera `tailscale` (patrz niżej) |
-| `APP_PORT`       | Opcjonalnie: port na hoście zamiast 18100                                   |
+| Zmienna             | Opis                                                                        |
+| ------------------- | --------------------------------------------------------------------------- |
+| `SESSION_SECRET`    | Wymagana. Długi losowy ciąg do podpisu ciasteczek sesji                     |
+| `POSTGRES_PASSWORD` | Wymagana. Hasło użytkownika `budzet` w Postgresie (litery i cyfry)          |
+| `TS_AUTHKEY`        | Klucz Tailscale do pierwszego logowania kontenera `tailscale` (patrz niżej) |
+| `APP_PORT`          | Opcjonalnie: port na hoście zamiast 18100                                   |
 
 ### Obraz produkcyjny i zasoby
 
@@ -116,6 +117,17 @@ Ciasteczko sesji ma flagę `Secure` (`COOKIE_SECURE: "true"` w `docker-compose.y
 
 Po zwykłym http z innego adresu przeglądarka odrzuci ciasteczko i logowanie nie zadziała (domyślnie port i tak jest dostępny tylko na 127.0.0.1).
 
+#### Rotacja klucza Tailscale
+
+Wolumen `budzet-domowy_tailscale-state` zawiera klucz urządzenia `budzet`. Nie dodawaj wolumenów Dockera do kopii zapasowych w chmurze; dysk z danymi Dockera powinien być szyfrowany (BitLocker). Przy podejrzeniu wycieku albo przeniesieniu na inny komputer:
+
+1. W panelu Tailscale (**Machines**) usuń urządzenie `budzet` — stary klucz przestaje działać.
+2. `docker compose stop tailscale`, potem `docker volume rm budzet-domowy_tailscale-state`.
+3. Wygeneruj nowy jednorazowy Auth key z tagiem `tag:budzet` i wpisz go do `.env` jako `TS_AUTHKEY`.
+4. `docker compose up -d tailscale`, sprawdź adres w przeglądarce i usuń klucz z `.env`.
+
+Nazwa `budzet` i adres HTTPS zostają te same, więc aplikacja na iPhonie działa dalej.
+
 #### Ograniczenie portów w tailnecie
 
 Usługi komputera nasłuchujące na wszystkich interfejsach (np. udostępnianie plików Windows na 445) są domyślnie osiągalne z innych urządzeń tailnetu. Żeby w tailnecie był dostępny tylko HTTPS aplikacji, zastąp w polityce Tailscale domyślną regułę „wszyscy do wszystkich” regułą ograniczoną do urządzeń aplikacji:
@@ -131,6 +143,19 @@ Usługi komputera nasłuchujące na wszystkich interfejsach (np. udostępnianie 
 ```
 
 Aplikacja ma manifest PWA (`src/app/manifest.ts`) i ikony w `public/icons/`. Ikony PNG generuje się z `public/icons/icon.svg` poleceniem `node scripts/generate-icons.mjs`. Instalacja na iPhonie: otwórz adres HTTPS w Safari → **Udostępnij** → **Do ekranu początkowego** → **Dodaj**.
+
+### Hasło bazy danych
+
+Hasło użytkownika `budzet` jest w `.env` (`POSTGRES_PASSWORD`). Obraz Postgresa czyta tę zmienną tylko przy pierwszym utworzeniu bazy, więc na istniejącym wolumenie `db-data` zmiana hasła wymaga dwóch kroków:
+
+```bash
+# 1. nowe hasło w działającej bazie (połączenie lokalne w kontenerze nie wymaga hasła)
+printf "ALTER USER budzet PASSWORD :'pw';\n" | docker compose exec -T db psql -U budzet -d budzet_domowy -v pw="<nowe hasło>"
+# 2. to samo hasło w .env jako POSTGRES_PASSWORD, potem restart aplikacji
+docker compose up -d
+```
+
+Baza nie publikuje portu na hoście; łączy się z nią tylko aplikacja w sieci Dockera.
 
 ### Lokalnie
 

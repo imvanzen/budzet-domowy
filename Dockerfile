@@ -15,6 +15,9 @@ RUN pnpm build
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Serwer nie potrzebuje menedżerów pakietów: mniejszy obraz i mniej kodu do aktualizacji
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn*
 COPY --from=builder /app/.next/standalone ./
 # Tryb standalone nie kopiuje public/ (manifest PWA odwołuje się do ikon z public/icons)
 COPY --from=builder /app/public ./public

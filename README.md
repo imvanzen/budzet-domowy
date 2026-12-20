@@ -55,8 +55,30 @@ docker compose up --build            # baza + migracje + aplikacja
 SEED=1 docker compose up --build     # to samo z danymi przykładowymi
 ```
 
-Aplikacja: [http://localhost:18100](http://localhost:18100). Konto przykładowe (przy `SEED=1`): `demo@budzet.local` / `demo1234`.
-W środowisku innym niż lokalne ustaw własny `SESSION_SECRET`.
+Aplikacja: [http://localhost:18100](http://localhost:18100), w tailnecie `https://budzet.<tailnet>.ts.net`. Konto przykładowe (przy `SEED=1`): `demo@budzet.local` / `demo1234`.
+
+`docker compose` czyta zmienne z pliku `.env` (nie trafia do repozytorium):
+
+| Zmienna          | Opis                                                                        |
+| ---------------- | --------------------------------------------------------------------------- |
+| `SESSION_SECRET` | Wymagana. Długi losowy ciąg do podpisu ciasteczek sesji                     |
+| `TS_AUTHKEY`     | Klucz Tailscale do pierwszego logowania kontenera `tailscale` (patrz niżej) |
+| `APP_PORT`       | Opcjonalnie: port na hoście zamiast 18100                                   |
+
+### Obraz produkcyjny i zasoby
+
+Kontener `app` to build produkcyjny Next.js (`next build`, `output: "standalone"`, `NODE_ENV=production`): sam serwer Node.js z prześledzonymi zależnościami, bez narzędzi deweloperskich, menedżerów pakietów i biblioteki sharp (aplikacja nie używa `next/image`). Kompresja odpowiedzi jest włączona, nagłówek `X-Powered-By` wyłączony.
+
+Usługi mają limity dopasowane do 1–2 użytkowników na komputerze, który jest też stacją roboczą:
+
+| Usługa      | CPU  | RAM  | Uwagi                                                                       |
+| ----------- | ---- | ---- | --------------------------------------------------------------------------- |
+| `app`       | 1,0  | 256M | sterta V8 `--max-old-space-size=160`, pula połączeń z bazą: 5               |
+| `db`        | 0,5  | 192M | `shared_buffers=32MB`, `max_connections=20`, bez zapytań równoległych i JIT |
+| `tailscale` | 0,25 | 64M  | tryb userspace, `GOMEMLIMIT=48MiB`                                          |
+| `migrate`   | 1,0  | 512M | uruchamia się raz przy starcie i kończy                                     |
+
+W spoczynku całość zajmuje ok. 150 MB RAM. Logi kontenerów są rotowane (2 × 5 MB), a `app`, `db` i `tailscale` startują ponownie po restarcie komputera (`restart: unless-stopped`). Górny limit dla całego Dockera Desktop ustawia `%USERPROFILE%\.wslconfig` (`memory=`, `processors=`).
 
 ### Porty
 
@@ -68,40 +90,42 @@ W środowisku innym niż lokalne ustaw własny `SESSION_SECRET`.
 
 Zasady dla aplikacji z puli:
 
-- kontener publikuje port wyłącznie na `127.0.0.1` (`"127.0.0.1:18100:3000"`), więc nie jest widoczny w LAN ani bezpośrednio w tailnecie (`http://100.x.y.z:18100` nie odpowiada),
-- na zewnątrz aplikację wystawia tylko Tailscale Serve (HTTPS z certyfikatem),
+- kontener publikuje port wyłącznie na `127.0.0.1` (`"127.0.0.1:18100:3000"`), więc nie jest widoczny w LAN ani bezpośrednio w tailnecie,
+- na zewnątrz aplikację wystawia tylko jej własny kontener Tailscale (HTTPS z certyfikatem, osobna nazwa w tailnecie),
 - baza danych i inne usługi pomocnicze nie publikują portów na hoście (komunikacja w sieci Dockera),
-- kolejna aplikacja dostaje następny wolny port (18101, 18102, …) i własny wpis w `tailscale serve`.
+- kolejna aplikacja dostaje następny wolny port (18101, 18102, …) i własny kontener Tailscale z własną nazwą.
 
-Pula leży poniżej zakresu portów dynamicznych (49152–65535 w Windows, 32768–60999 w Linuksie) i z dala od portów typowych narzędzi (3000, 5000, 5432, 8000, 8080). Port na hoście można zmienić zmienną `APP_PORT`.
+Pula leży poniżej zakresu portów dynamicznych (49152–65535 w Windows, 32768–60999 w Linuksie) i z dala od portów typowych narzędzi (3000, 5000, 5432, 8000, 8080).
 
-### Dostęp z telefonu: Tailscale Serve (HTTPS) i PWA
+### Dostęp z telefonu: własna nazwa w tailnecie (HTTPS) i PWA
 
-Aplikację można udostępnić w sieci Tailscale po HTTPS (wymaga włączonych certyfikatów HTTPS w panelu Tailscale, zakładka DNS):
+Kontener `tailscale` dołącza do tailnetu jako osobne urządzenie `budzet` i wystawia aplikację po HTTPS pod `https://budzet.<tailnet>.ts.net` (konfiguracja: `tailscale/serve.json`). Wymaga włączonych w panelu Tailscale MagicDNS i certyfikatów HTTPS (zakładka **DNS**).
 
-```bash
-tailscale serve --bg 18100                  # https://<maszyna>.<tailnet>.ts.net → http://127.0.0.1:18100
-tailscale serve --bg --https=18101 18101    # kolejna aplikacja z puli: https://<maszyna>.<tailnet>.ts.net:18101
-tailscale serve status
-```
+Pierwsze uruchomienie:
+
+1. W panelu Tailscale dodaj do polityki (**Access controls**) właściciela tagu: `"tagOwners": { "tag:budzet": ["autogroup:admin"] }`.
+2. W **Settings → Keys** wygeneruj klucz (Auth key) z tagiem `tag:budzet`. Urządzenia z tagiem nie mają wygasania klucza, więc kontener nie wyloguje się po 180 dniach.
+3. Wpisz klucz do `.env` jako `TS_AUTHKEY=...` i uruchom `docker compose up -d`.
+
+Po zalogowaniu stan urządzenia jest w wolumenie `tailscale-state`, więc klucz nie jest już potrzebny (można go usunąć z `.env`). Kolejna aplikacja dostaje własny kontener z inną nazwą hosta (`TS_HOSTNAME`) i własnym tagiem.
 
 Ciasteczko sesji ma flagę `Secure` (`COOKIE_SECURE: "true"` w `docker-compose.yml`), więc logowanie działa tylko:
 
-- po HTTPS, np. `https://<maszyna>.<tailnet>.ts.net`,
+- po HTTPS, np. `https://budzet.<tailnet>.ts.net`,
 - na `http://localhost:18100` (przeglądarki traktują localhost jako bezpieczny kontekst).
 
-Po zwykłym http z innego adresu, np. `http://192.168.x.y:18100`, przeglądarka odrzuci ciasteczko i logowanie nie zadziała (domyślnie port i tak jest dostępny tylko na 127.0.0.1). Jeśli taki dostęp jest konieczny, ustaw `COOKIE_SECURE: "false"` (niezalecane).
+Po zwykłym http z innego adresu przeglądarka odrzuci ciasteczko i logowanie nie zadziała (domyślnie port i tak jest dostępny tylko na 127.0.0.1).
 
 #### Ograniczenie portów w tailnecie
 
-Usługi nasłuchujące na wszystkich interfejsach (np. udostępnianie plików Windows na 445) są domyślnie osiągalne z innych urządzeń tailnetu. Żeby z zewnątrz był dostępny tylko HTTPS z Tailscale Serve i pula aplikacji, zastąp w panelu Tailscale (**Access controls**) domyślną regułę „wszyscy do wszystkich” regułą ograniczoną do tych portów:
+Usługi komputera nasłuchujące na wszystkich interfejsach (np. udostępnianie plików Windows na 445) są domyślnie osiągalne z innych urządzeń tailnetu. Żeby w tailnecie był dostępny tylko HTTPS aplikacji, zastąp w polityce Tailscale domyślną regułę „wszyscy do wszystkich” regułą ograniczoną do urządzeń aplikacji:
 
 ```jsonc
 {
-  "hosts": { "desktop": "100.93.191.83" },
+  "tagOwners": { "tag:budzet": ["autogroup:admin"] },
   "grants": [
-    // Komputer z aplikacjami: tylko Tailscale Serve (443) i pula 18100–18199
-    { "src": ["autogroup:member"], "dst": ["desktop"], "ip": ["tcp:443", "tcp:18100-18199"] },
+    // Urządzenia aplikacji: tylko HTTPS
+    { "src": ["autogroup:member"], "dst": ["tag:budzet"], "ip": ["tcp:443"] },
   ],
 }
 ```

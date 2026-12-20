@@ -1,18 +1,63 @@
-# Uruchomienie: docker compose up --build  →  http://localhost:18100
-# Port 18100 z puli 18100–18199 dla aplikacji udostępnianych na zewnątrz (3000 zostaje dla `pnpm dev`)
+# Uruchomienie: docker compose up -d --build
+#   lokalnie:   http://localhost:18100
+#   w tailnecie: https://budzet.<tailnet>.ts.net (kontener tailscale, wymaga TS_AUTHKEY w .env)
+# Port 18100 z puli 18100–18199 dla aplikacji udostępnianych na zewnątrz (3000 zostaje dla `pnpm dev`).
+#
+# Limity zasobów: aplikacja dla 1–2 użytkowników na komputerze, który jest też stacją roboczą.
+# Zmierzone zużycie w spoczynku: app ok. 75 MB, db ok. 40 MB, tailscale ok. 30 MB.
+
+x-logging: &logging # Rotacja logów, żeby nie rosły bez końca
+  driver: json-file
+  options:
+    max-size: "5m"
+    max-file: "2"
+
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: budzet
       POSTGRES_PASSWORD: budzet
       POSTGRES_DB: budzet_domowy
+    # Ustawienia dla małej bazy i kilku połączeń (domyślne zakładają serwer z dużą ilością RAM)
+    command:
+      - postgres
+      - -c
+      - max_connections=20
+      - -c
+      - shared_buffers=32MB
+      - -c
+      - effective_cache_size=96MB
+      - -c
+      - work_mem=2MB
+      - -c
+      - maintenance_work_mem=16MB
+      - -c
+      - max_wal_size=256MB
+      - -c
+      - max_worker_processes=2
+      - -c
+      - max_parallel_workers=0
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - autovacuum_max_workers=1
+      - -c
+      - jit=off
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U budzet -d budzet_domowy"]
-      interval: 2s
-      retries: 15
+      # Często tylko przy starcie, potem co minutę
+      start_period: 30s
+      start_interval: 2s
+      interval: 60s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 192M }
+    logging: *logging
 
   # Jednorazowe migracje schematu (i opcjonalnie dane przykładowe: SEED=1)
   migrate:
@@ -26,25 +71,63 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    logging: *logging
 
   app:
     build: .
+    restart: unless-stopped
     ports:
       # Tylko 127.0.0.1: port nie jest widoczny w LAN ani w tailnecie.
-      # Na zewnątrz aplikację wystawia wyłącznie Tailscale Serve (HTTPS → 127.0.0.1:18100).
+      # Na zewnątrz aplikację wystawia wyłącznie kontener tailscale (HTTPS → app:3000).
       # Wewnątrz kontenera serwer Next.js nasłuchuje na 3000.
       - "127.0.0.1:${APP_PORT:-18100}:3000"
     environment:
       DATABASE_URL: postgres://budzet:budzet@db:5432/budzet_domowy
-      SESSION_SECRET: ${SESSION_SECRET:-zmien-mnie-na-dlugi-losowy-ciag-znakow}
+      DB_POOL_MAX: "5"
+      SESSION_SECRET: ${SESSION_SECRET:?Ustaw SESSION_SECRET w pliku .env}
       APP_TIMEZONE: Europe/Warsaw
       TZ: Europe/Warsaw
-      # Ciasteczko sesji z flagą Secure: dostęp po HTTPS (Tailscale Serve) lub http://localhost:18100.
+      # Ciasteczko sesji z flagą Secure: dostęp po HTTPS (Tailscale) lub http://localhost:18100.
       # Po zwykłym http (np. http://<ip>:18100) logowanie nie zadziała — wtedy ustaw "false".
       COOKIE_SECURE: "true"
+      # Sterta V8 dopasowana do limitu pamięci kontenera (reszta na bufory i kod natywny)
+      NODE_OPTIONS: --max-old-space-size=160
     depends_on:
       migrate:
         condition: service_completed_successfully
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 256M }
+    logging: *logging
+
+  # Osobne urządzenie „budzet” w tailnecie: https://budzet.<tailnet>.ts.net → app:3000
+  tailscale:
+    image: tailscale/tailscale:v1.106.4
+    hostname: budzet
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_HOSTNAME: budzet
+      TS_STATE_DIR: /var/lib/tailscale
+      # Tryb userspace: bez urządzenia /dev/net/tun i uprawnień NET_ADMIN
+      TS_USERSPACE: "true"
+      # Klucz potrzebny tylko przy pierwszym logowaniu; potem stan z wolumenu
+      TS_AUTH_ONCE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+      GOMEMLIMIT: 48MiB
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale/serve.json:/config/serve.json:ro
+    depends_on:
+      - app
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 64M }
+    logging: *logging
 
 volumes:
   db-data:
+  tailscale-state:

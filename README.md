@@ -207,3 +207,7 @@ Warstwy aplikacji:
 1. **`app/`** — strony Next.js i Server Actions (walidacja, revalidacja cache)
 2. **`services/`** — operacje na bazie danych (CRUD, agregacje, raporty)
 3. **`components/`** — interfejs użytkownika (Server i Client Components)
+
+## Zasady pracy z repozytorium
+
+Konwencje gałęzi, commitów, pull requestów i komentarzy w review opisuje [CONTRIBUTING.md](CONTRIBUTING.md).

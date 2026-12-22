@@ -9,7 +9,6 @@ Aplikacja webowa do zarządzania finansami osobistymi — rejestrowanie przychod
 |               |                          |
 | ------------- | ------------------------ |
 | **Autor**     | Jakub Reczko             |
-| **Nr albumu** | 09224                    |
 | **E-mail**    | jakub.reczko@edu.wsti.pl |
 | **Przedmiot** | Systemy Sieciowe         |
 
